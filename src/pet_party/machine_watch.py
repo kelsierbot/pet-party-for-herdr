@@ -1,12 +1,11 @@
 """Monitor selected saved SSH machines. Only re-enable machines we disabled."""
 
-from concurrent.futures import ThreadPoolExecutor
 import re
 import shutil
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 
 from .paths import read_json, state_dir, write_json
-
 
 # Herdr stores a destination, not shell syntax. OpenSSH resolves the user's aliases.
 TARGET = re.compile(r"(?:[\w.-]+@)?(?:[\w.-]+|\[[a-fA-F0-9:]+\]|[a-fA-F0-9:]+)")
@@ -21,7 +20,7 @@ def reachable(target):
             "--", target, "true"]
     try:
         return subprocess.run(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                              stderr=subprocess.DEVNULL, timeout=8).returncode == 0
+                              stderr=subprocess.DEVNULL, timeout=8, check=False).returncode == 0
     except subprocess.TimeoutExpired:
         return False
     except OSError:

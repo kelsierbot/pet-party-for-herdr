@@ -8,8 +8,6 @@ import time
 import urllib.request
 
 from .paths import config_dir, read_json, state_dir, write_json
-from .slots import JOBS
-
 
 SOURCE = "https://vulcanbench.com/assets/data/swe-v4-board.csv"
 WEEK = 7 * 86400

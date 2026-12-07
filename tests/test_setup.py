@@ -2,14 +2,21 @@
 
 import json
 import os
-from pathlib import Path
 import plistlib
-from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import Mock, patch
 import xml.etree.ElementTree as ET
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import Mock, patch
 
-from pet_party import agent_log, agent_watch, machine_watch, ranking, setup_wizard, slots
+from pet_party import (
+    agent_log,
+    agent_watch,
+    machine_watch,
+    ranking,
+    setup_wizard,
+    slots,
+)
 from pet_party.herdr import Herdr, HerdrError
 from pet_party.paths import config_dir, state_dir, write_json
 from pet_party.providers import usage
@@ -102,7 +109,7 @@ class Features(HomeTest):
         old["terminal_id"] = "term_a"
         agent_watch.step(h, [old])
         h.close_owned.assert_not_called()
-        h.pane_read.return_value = "\x1b[31mJOB DONE\x1b[0m\n"
+        h.pane_read.return_value = "\x1b[31m• JOB DONE\x1b[0m\n"
         agent_watch.step(h, [old])
         h.close_owned.assert_called_once_with("w1:p1", "term_a")
         self.assertFalse(path.exists())
@@ -141,7 +148,9 @@ class Features(HomeTest):
                     "generated_slots": {"code": a, "code-b1": b}}
         write_json(file, original)
         settings = {"features": ["ranking"], "ranking_apply": True}
-        board = lambda: ranking.scores("model,combined_33\nModel One,1\nModel Two,2\nModel Custom,9\n")
+        def board():
+            return ranking.scores("model,combined_33\nModel One,1\nModel Two,2\nModel Custom,9\n")
+
         self.assertEqual(ranking.run(settings, source=board), ["code", "code-b1"])
         self.assertEqual(json.loads(file.read_text()), original)
         ranking.run(settings, apply=True, source=board)
@@ -162,3 +171,11 @@ class Features(HomeTest):
             with self.assertRaisesRegex(HerdrError, "outside the tested range"):
                 h.mutate("tab", "rename", "w1:t1", "sample")
             call.assert_called_once_with("--version")
+
+    def test_adapter_checks_running_server_before_mutation(self):
+        h = Herdr(binary="unused")
+        status = '{"running":true,"compatible":true,"version":"0.9.6"}'
+        with patch.object(h, "text", side_effect=["herdr 0.9.5\n", status]) as call:
+            with self.assertRaisesRegex(HerdrError, "server 0.9.6"):
+                h.mutate("tab", "rename", "w1:t1", "sample")
+            self.assertEqual(call.call_count, 2)

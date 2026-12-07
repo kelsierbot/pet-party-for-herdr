@@ -1,17 +1,23 @@
 """Review and apply a per-user setup plan."""
 
-from hashlib import sha256
-from pathlib import Path
 import os
 import shutil
 import sys
+import time
+from hashlib import sha256
+from pathlib import Path
 from uuid import uuid4
 
 from . import agent_watch, machine_watch, pane, slots
 from .herdr import Herdr, HerdrError, display_text
 from .paths import atomic_write, config_dir, exclusive, json_text, read_json, state_dir
-from .services import Service, ServiceError, default_manager, supported_managers, unit_path
-
+from .services import (
+    Service,
+    ServiceError,
+    default_manager,
+    supported_managers,
+    unit_path,
+)
 
 FEATURES = {
     "pets": "Animated pets",
@@ -118,6 +124,7 @@ def survey(herdr, old, dry_run, defaults, service_mode):
             herdr.check_mutation()
             if not ready:
                 raise HerdrError("Start the Herdr TUI server first.")
+            herdr.check_server()
     except HerdrError as error:
         if not dry_run:
             raise
@@ -255,7 +262,7 @@ def install(settings, entries, previous):
             if source.is_file() and source.suffix in {".py", ".json", ".txt"}:
                 target = runtime / "pet_party" / source.relative_to(root_package)
                 changes[target] = source.read_bytes()
-        changes[runtime / "launch.py"] = b"from pet_party.cli import main\nraise SystemExit(main())\n"
+        changes[runtime / "launch.py"] = b"import sys\nsys.dont_write_bytecode = True\nfrom pet_party.cli import main\nraise SystemExit(main())\n"
         settings["runtime_files"] = {str(path.relative_to(runtime)): sha256(data).hexdigest()
                                      for path, data in changes.items() if runtime in path.parents}
     changes[settings_path()] = json_text(settings).encode()
@@ -309,13 +316,27 @@ def smoke_agent(herdr, kind, settings):
         result = agent_watch.wait_for_smoke(herdr, path, row)
         if result != "done":
             raise RuntimeError(f"The smoke agent result was {result}. Inspect the test pane.")
-        if "agent-log" in settings["features"] and settings["manager"] not in {"none", "cron"}:
-            log = read_json(state_dir() / "agent-log.json", {})
-            if not any(agent.get("name") == name for agent in log.get("active", {}).values()):
-                print("The service log has not observed the test agent yet.")
-        if "tab-names" in settings["features"]:
-            tab = herdr.json("tab", "get", row["tab"])["tab"]
-            print("Test tab label: " + display_text(tab["label"]))
+        selected = {"agent-log", "tab-names"}.intersection(settings["features"])
+        if selected and settings["manager"] not in {"none", "cron"}:
+            deadline = time.monotonic() + 10
+            while selected and time.monotonic() < deadline:
+                if "agent-log" in selected:
+                    log = read_json(state_dir() / "agent-log.json", {})
+                    if any(agent.get("name") == name for agent in log.get("active", {}).values()):
+                        selected.remove("agent-log")
+                if "tab-names" in selected:
+                    tab = herdr.json("tab", "get", row["tab"])["tab"]
+                    if name in tab["label"]:
+                        selected.remove("tab-names")
+                if selected:
+                    time.sleep(0.5)
+            if selected:
+                missing = ", ".join(sorted(selected))
+                print(f"Background checks did not observe the test: {missing}. Check the service log.")
+            else:
+                print("The selected background views observed the test agent.")
+        elif selected:
+            print("Live view checks need a continuously running service.")
         agent_watch.forget_or_close(herdr, path, row, close=True)
         print("Smoke agent passed. The watcher verified the response and closed the test pane.")
     except HerdrError:
@@ -353,7 +374,7 @@ def setup(herdr, dry_run=False, defaults=False, service_mode=None):
     if not doctor(herdr):
         raise RuntimeError("Setup is saved, but the Herdr server is unavailable.")
     print(pane.demo(plain=True))
-    print(f"Setup is ready. Use pet-party uninstall to remove its managed files and services.")
+    print("Setup is ready. Use pet-party uninstall to remove its managed files and services.")
     choices = {key: slots.PLANS[key] for key in settings["plans"] if shutil.which(key)}
     if choices and yes("Start one smoke-test agent? The test can use plan quota"):
         selected = selections("Select one CLI for the smoke test.", choices, maximum=1)

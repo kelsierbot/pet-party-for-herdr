@@ -7,10 +7,9 @@ from . import agent_watch, machine_watch, ranking
 from .agent_log import AgentLog, service_logger
 from .fleet import Fleet
 from .herdr import HerdrError
-from .paths import exclusive, read_json, state_dir
+from .paths import exclusive, state_dir
 from .setup_wizard import PLUGIN_ID
 from .tabnames import Namer
-
 
 DISPLAYS = {"pets", "agent-log", "limits"}
 
@@ -111,12 +110,9 @@ def _loop(herdr, settings, once):
     try:
         while True:
             if tab_names or set(features) & {"pets", "agent-log", "limits", "agent-watcher", "machine-watch"}:
-                def check_version():
-                    herdr.check_mutation(refresh=True)
-
                 if time.monotonic() >= deadlines.get("version", 0):
                     try:
-                        check_version()
+                        herdr.check_mutation(refresh=True)
                         deadlines["version"] = time.monotonic() + 60
                     except HerdrError as error:
                         log.warning("%s", error)
@@ -126,7 +122,7 @@ def _loop(herdr, settings, once):
                         continue
             job("views", 15, lambda: replace_protected(herdr, settings, protected))
             if tab_names:
-                job("tab names", 1, lambda: tab_names.step(frame, protected))
+                job("tab names", 1, lambda current=frame: tab_names.step(current, protected))
             if activity:
                 job("agent log", 3, log_step)
             if "agent-watcher" in features:

@@ -7,9 +7,9 @@ from uuid import uuid4
 from .herdr import HerdrError
 from .paths import read_json, state_dir, write_json
 
-
 MARKER = re.compile(r"NEEDS OWNER: .+")
 ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
+RESPONSE_BULLET = re.compile(r"^[•●] +")
 GONE = {"pane_not_found", "agent_not_found"}
 
 
@@ -47,7 +47,7 @@ def forget_or_close(herdr, path, row, *, close):
 
 
 def marker(output, challenge=None):
-    lines = [ANSI.sub("", line).strip() for line in output.splitlines()]
+    lines = [RESPONSE_BULLET.sub("", ANSI.sub("", line).strip()) for line in output.splitlines()]
     for line in reversed(lines):
         if line == (challenge or "JOB DONE"):
             return "done"

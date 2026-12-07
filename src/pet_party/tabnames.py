@@ -92,7 +92,7 @@ class Namer:
             if st is None:
                 # a new tab, or the first run: the main tab keeps its own name,
                 # a job tab becomes dynamic.
-                st = {"set": label, "original": label, "pin": strip_icons(label) if main else None,
+                st = {"set": label, "original": label, "pin": strip_icons(label) if main or (not ags and not label.isdecimal()) else None,
                       "panes": panes}
                 self.state[tid] = st
                 self.dirty = True

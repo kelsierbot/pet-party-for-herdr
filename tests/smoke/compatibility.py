@@ -1,20 +1,18 @@
 """Exercise real Herdr against a fresh local session and a fake agent."""
 
 import argparse
-from contextlib import contextmanager
 import json
 import os
-from pathlib import Path
-import shutil
 import subprocess
 import sys
-from tempfile import TemporaryDirectory
 import time
+from contextlib import contextmanager
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from pet_party import agent_log, agent_watch, pane, setup_wizard, tabnames
 from pet_party.herdr import Herdr, HerdrError
-
 
 ROOT = Path(__file__).resolve().parents[2]
 REQUIRED = {
@@ -72,7 +70,6 @@ def setup_environment(home, binary, command_dir):
         HERDR_BIN_PATH=str(binary), HERDR_DISABLE_SOUND="1",
         PYTHONPATH=os.pathsep.join((str(ROOT / "src"), str(ROOT))),
         PYTHONDONTWRITEBYTECODE="1", PYTHONUTF8="1", PET_PARTY_TEST_PYTHON=sys.executable,
-        PET_PARTY_TEST_ALLOW_UNTESTED="1",
     )
     profile["PATH"] = os.pathsep.join((str(command_dir), str(binary.parent), profile.get("PATH", os.defpath)))
     if os.name != "nt":
@@ -113,8 +110,8 @@ def check_setup(home, h, profile, manager=None):
     if manager:
         args += ["--service", manager]
     before = setup_wizard.config_dir().exists(), setup_wizard.state_dir().exists()
-    result = subprocess.run(args, env=profile, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                            stdin=subprocess.DEVNULL, text=True, encoding="utf-8", timeout=25)
+    result = subprocess.run(args, env=profile, capture_output=True,
+                            stdin=subprocess.DEVNULL, text=True, encoding="utf-8", timeout=25, check=False)
     assert result.returncode == 0, "wizard dry run failed"
     assert "Server: ready" in result.stdout and "Dry run complete." in result.stdout, "wizard missed preflight"
     assert (setup_wizard.config_dir().exists(), setup_wizard.state_dir().exists()) == before
@@ -207,6 +204,8 @@ def main():
             tab = check_panes(home, herdr)
             stage = "fake agent and watcher"
             check_agent(herdr, tab)
+            stage = "wizard smoke agent"
+            setup_wizard.smoke_agent(herdr, "pi", {"features": [], "manager": "none"})
             stage = "Herdr plugin"
             check_plugin(herdr)
             stage = "demo"

@@ -1,12 +1,12 @@
 """Read plan limits through public CLI commands or local usage records."""
 
-from collections import deque
 import json
 import math
 import os
-from pathlib import Path
 import subprocess
 import time
+from collections import deque
+from pathlib import Path
 
 
 def percent(value):
@@ -21,7 +21,7 @@ def percent(value):
 
 def command(args, timeout=25, cap=256_000):
     try:
-        result = subprocess.run(args, stdin=subprocess.DEVNULL, capture_output=True, timeout=timeout)
+        result = subprocess.run(args, stdin=subprocess.DEVNULL, capture_output=True, timeout=timeout, check=False)
     except (OSError, subprocess.TimeoutExpired):
         return ""
     if result.returncode or len(result.stdout) > cap:

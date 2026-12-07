@@ -4,7 +4,7 @@ strips for the pets pane and the agent log. Colours come only from pets.PAL.
 Mini keys: . clear  0/1/2 ramp dark/base/light  e eye (ink)  w white
            k gold accent  m mint  S screen  p pink
 """
-from .pets import PAL, SPECIES, STATE_COL, outline
+from .pets import PAL, SPECIES, outline
 
 # Six by four painted pixels leave space for the ink contour in an 8×6 icon.
 MINI = {

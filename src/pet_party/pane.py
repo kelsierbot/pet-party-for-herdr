@@ -10,11 +10,11 @@ import time
 import zlib
 
 from . import minis
-from .fleet import Fleet, KIND_SP, model_species, variant
-from .halfblock import CARD_C, WORD, MARK, ansi, card_cells
+from .fleet import KIND_SP, Fleet, model_species, variant
+from .halfblock import CARD_C, MARK, WORD, ansi, card_cells
 from .herdr import HerdrError, display_text
 from .paths import config_dir, read_json
-from .pets import PAL, SPECIES, STATE_COL, W, H, frame, frame_at_tick
+from .pets import PAL, SPECIES, STATE_COL, H, W, frame, frame_at_tick
 from .terminal import read_keys, terminal_mode
 
 CARD_R = 10                # rows 0-6 sprite, 7 job, 8 state + age, 9 machine
@@ -357,7 +357,6 @@ class Pane:
 
     def card_area(self):
         """(columns, rows) left for the cards."""
-        mode = self.legend_mode()
         n = len(self.legend_rows())
         w = self.cols
         h = self.rows - TOP - 1 - (n + 1 if n else 0)
@@ -515,7 +514,7 @@ class Pane:
         if self.help:
             self.help = False
             return "full"
-        ncol, vis, total = self.layout(len(agents))
+        ncol, vis, _ = self.layout(len(agents))
         s = data
         if s in ("q", "Q", "\x03"):
             return "quit"

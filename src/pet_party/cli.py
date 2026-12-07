@@ -3,18 +3,17 @@
 import argparse
 import json
 import os
-from pathlib import Path
 import shutil
 import sys
 import time
 import webbrowser
+from pathlib import Path
 
 from . import agent_log, limits, pane, ranking, runner, setup_wizard, slots
 from .herdr import display_text
 from .paths import config_dir, exclusive, read_json, state_dir
-from .terminal import read_keys, terminal_mode
 from .tabnames import Namer
-
+from .terminal import read_keys, terminal_mode
 
 VERSION = "0.1.0"
 CREDIT = "Made by Starshade. An unofficial add-on for Herdr TUI. Herdr is a separate project by its contributors."

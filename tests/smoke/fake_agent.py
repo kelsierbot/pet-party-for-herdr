@@ -1,6 +1,7 @@
 """A local fake Pi agent for Herdr smoke tests. It has no account or network code."""
 
 import os
+import re
 import sys
 import time
 
@@ -22,7 +23,8 @@ def main():
             continue
         state("working")
         time.sleep(0.6)
-        print("JOB DONE", flush=True)
+        challenge = re.search(r"PET PARTY READY [a-f0-9]{12}$", line.strip())
+        print(challenge[0] if challenge else "JOB DONE", flush=True)
         state("idle")
 
 

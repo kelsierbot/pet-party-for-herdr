@@ -1,9 +1,9 @@
 """Interactive terminal input on Unix and Windows."""
 
-from contextlib import contextmanager
 import os
 import sys
 import time
+from contextlib import contextmanager
 
 WINDOWS_KEYS = {
     "H": "\x1b[A", "P": "\x1b[B", "K": "\x1b[D", "M": "\x1b[C",

@@ -2,13 +2,12 @@
 
 import datetime as dt
 import logging
+import time
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
-import time
 
 from .herdr import display_text
 from .paths import read_json, state_dir, write_json
-
 
 HISTORY_LIMIT = 400
 GRACE = 20

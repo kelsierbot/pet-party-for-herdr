@@ -9,7 +9,6 @@ from .paths import read_json, state_dir, write_json
 from .providers import usage
 from .slots import PLANS
 
-
 WINDOWS = {"primary", "secondary", "five_hour", "seven_day", "weekly", "monthly", "rolling"}
 DEMO = {"claude": {"five_hour": 20, "seven_day": 42}, "codex": {"primary": 13, "secondary": 55}}
 

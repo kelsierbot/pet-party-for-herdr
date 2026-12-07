@@ -2,14 +2,15 @@
 
 import json
 import os
-from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
+import time
+from pathlib import Path
 from threading import Thread
 
 from .paths import read_json
-
 
 VERSION_RANGE = read_json(Path(__file__).with_name("compatibility.json"))
 MAX_OUTPUT = 4 * 1024 * 1024
@@ -22,8 +23,8 @@ class HerdrError(RuntimeError):
 
 
 CREDENTIAL = re.compile(
-    r"(?i)\b(?:sk-[a-z0-9_-]{12,}|gh[pousr]_[a-z0-9]{12,}|github_pat_[a-z0-9_]{12,}|"
-    r"eyJ[a-z0-9_-]+\.[a-z0-9_-]+\.[a-z0-9_-]+|(?:bearer|basic) +[a-z0-9_+/.=-]{12,})"
+    r"(?i)\b(?:sk-[a-z0-9_-]{12,}|gh[pousr]_[a-z0-9]{12,}|"
+    r"tk_[a-z0-9]{15,}|github_pat_[a-z0-9_]{12,}|eyJ[a-z0-9_-]+\.[a-z0-9_-]+\.[a-z0-9_-]+|(?:bearer|basic) +[a-z0-9_+/.=-]{12,})"
 )
 
 
@@ -41,10 +42,16 @@ class Herdr:
     def __init__(self, binary=None, env=None, allow_untested=False):
         self.env = dict(os.environ if env is None else env)
         self.env["HERDR_DISABLE_SOUND"] = "1"
+        if getattr(sys, "frozen", False) and sys.platform.startswith("linux"):
+            library_path = self.env.pop("LD_LIBRARY_PATH_ORIG", None)
+            self.env.pop("LD_LIBRARY_PATH", None)
+            if library_path:
+                self.env["LD_LIBRARY_PATH"] = library_path
         self.binary = binary or self.env.get("HERDR_BIN_PATH") or shutil.which(
             "herdr", path=self.env.get("PATH", os.defpath))
         self.allow_untested = allow_untested
         self._version = None
+        self._server_checked_until = 0.0
 
     def text(self, *args, machine=None, timeout=8):
         if not self.binary:
@@ -57,14 +64,17 @@ class Herdr:
         exceeded = []
         try:
             with subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                  stderr=subprocess.PIPE, env=self.env) as child:
+                                  stderr=subprocess.PIPE, env=self.env, bufsize=0) as child:
                 def drain(pipe, data):
-                    while chunk := pipe.read1(65536):
-                        if len(data) + len(chunk) > MAX_OUTPUT:
-                            exceeded.append(True)
-                            child.kill()
-                            return
-                        data.extend(chunk)
+                    try:
+                        while chunk := os.read(pipe.fileno(), 65536):
+                            if len(data) + len(chunk) > MAX_OUTPUT:
+                                exceeded.append(True)
+                                child.kill()
+                                return
+                            data.extend(chunk)
+                    except (OSError, ValueError):
+                        return
 
                 readers = [Thread(target=drain, args=(pipe, data), daemon=True)
                            for pipe, data in zip((child.stdout, child.stderr), buffers)]
@@ -116,18 +126,42 @@ class Herdr:
 
     def check_mutation(self, refresh=False):
         version, suffix = self.version(refresh)
+        self._check_range(version, suffix, "CLI")
+        if refresh:
+            self._server_checked_until = 0
+
+    def _check_range(self, version, suffix, component):
         bounds = VERSION_RANGE["minimum"], VERSION_RANGE["maximum_tested"]
         if not self.allow_untested and (suffix or not (
                 version_tuple(bounds[0]) <= version_tuple(version) <= version_tuple(bounds[1]))):
-            raise HerdrError(f"Herdr {version}{suffix or ''} is outside the tested range "
+            raise HerdrError(f"Herdr {component} {version}{suffix or ''} is outside the tested range "
                              f"({bounds[0]} to {bounds[1]}). Use --allow-untested-herdr to proceed.")
 
-    def mutate(self, *args, **kwargs):
+    def _check_api_for(self, args, machine):
         self.check_mutation()
+        if machine or args[0] == "machine" or (args[0] == "plugin" and args[1] in {
+                "link", "unlink", "install", "uninstall", "enable", "disable"}):
+            return
+        self.check_server()
+
+    def check_server(self):
+        if time.monotonic() < self._server_checked_until:
+            return
+        status = self.json("status", "server", "--json")
+        if not status.get("running") or status.get("compatible") is False:
+            raise HerdrError("The Herdr TUI server is unavailable or incompatible.")
+        match = VERSION.fullmatch("herdr " + str(status.get("version")))
+        if not match:
+            raise HerdrError("The Herdr TUI server did not report a recognized version.")
+        self._check_range(match[1], match[2], "server")
+        self._server_checked_until = time.monotonic() + 30
+
+    def mutate(self, *args, **kwargs):
+        self._check_api_for(args, kwargs.get("machine"))
         return self.json(*args, **kwargs)
 
     def mutate_text(self, *args, **kwargs):
-        self.check_mutation()
+        self._check_api_for(args, kwargs.get("machine"))
         return self.text(*args, **kwargs)
 
     def schema_methods(self):

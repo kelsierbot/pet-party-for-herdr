@@ -1,18 +1,17 @@
 """Registration for one supervised service per user."""
 
-from dataclasses import dataclass
 import getpass
 import os
-from pathlib import Path
 import plistlib
 import shlex
 import shutil
 import subprocess
 import sys
+from dataclasses import dataclass
+from pathlib import Path
 from xml.sax.saxutils import escape
 
 from .paths import atomic_write, state_dir
-
 
 NAME = "pet-party"
 LABEL = "dev.pet-party.service"
@@ -33,6 +32,11 @@ def run(*args, data=None):
                               timeout=15, check=False)
     except (OSError, subprocess.TimeoutExpired):
         raise ServiceError(f"Could not run {args[0]}.") from None
+
+
+def launchd_domain():
+    gui = f"gui/{os.getuid()}"
+    return gui if not run("launchctl", "print", gui).returncode else f"user/{os.getuid()}"
 
 
 def require(result, operation):
@@ -199,7 +203,7 @@ WantedBy=default.target
             require(run("systemctl", "--user", "daemon-reload"), "Reload systemd")
             require(run("systemctl", "--user", "enable", "--now", f"{NAME}.service"), "Enable service")
         elif self.manager == "launchd":
-            require(run("launchctl", "bootstrap", f"gui/{os.getuid()}", str(path)),
+            require(run("launchctl", "bootstrap", launchd_domain(), str(path)),
                     "Load LaunchAgent")
         elif self.manager == "windows":
             require(run("schtasks", "/Create", "/TN", TASK, "/XML", str(path), "/F"), "Register task")
@@ -215,16 +219,23 @@ WantedBy=default.target
         if path and path.exists() and path.read_bytes() != self.content():
             raise ServiceError("The service file changed. Keep it or restore its original contents.")
         if self.manager == "systemd":
+            if not path.exists():
+                return
+            self.ensure_owned(path, updating=True)
             result = run("systemctl", "--user", "disable", "--now", f"{NAME}.service")
             if not partial and path.exists():
                 require(result, "Disable service")
             path.unlink(missing_ok=True)
             require(run("systemctl", "--user", "daemon-reload"), "Reload systemd")
         elif self.manager == "launchd":
-            result = run("launchctl", "bootout", f"gui/{os.getuid()}/{LABEL}")
-            if result.returncode and not partial and not run(
-                    "launchctl", "print", f"gui/{os.getuid()}/{LABEL}").returncode:
-                require(result, "Unload LaunchAgent")
+            if not path.exists():
+                return
+            for domain in (f"gui/{os.getuid()}", f"user/{os.getuid()}"):
+                label = f"{domain}/{LABEL}"
+                if not run("launchctl", "print", label).returncode:
+                    result = run("launchctl", "bootout", label)
+                    if not partial:
+                        require(result, "Unload LaunchAgent")
             path.unlink(missing_ok=True)
         elif self.manager == "windows":
             if not run("schtasks", "/Query", "/TN", TASK).returncode:

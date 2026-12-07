@@ -3,7 +3,16 @@ import unittest
 from unittest.mock import patch
 
 from pet_party.minis import mini
-from pet_party.pets import NFRAMES, ORDER, PAL, SPECIES, STATES, creature, frame, state_mark
+from pet_party.pets import (
+    NFRAMES,
+    ORDER,
+    PAL,
+    SPECIES,
+    STATES,
+    creature,
+    frame,
+    state_mark,
+)
 
 
 def pixels(image):

@@ -1,13 +1,12 @@
 """Create and launch user-selected model slots."""
 
-from pathlib import Path
 import re
+from pathlib import Path
 from uuid import uuid4
 
 from .agent_watch import forget_or_close, register
 from .herdr import HerdrError
 from .paths import config_dir, read_json
-
 
 PLANS = {
     "claude": "Claude Code",
