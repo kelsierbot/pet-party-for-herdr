@@ -27,12 +27,16 @@ APPROVED_USES = {
     OWNER: (
         re.compile(rb"https://github\.com/" + REPO_SLUG + REPO_END),
         re.compile(rb"(?m)^herdr plugin install " + REPO_SLUG + rb"$"),
+        re.compile(rb"(?m)^brew install (" + OWNER + rb")/tap/pet-party$"),
+        re.compile(rb"(?m)^\s+repository:\s+(" + OWNER + rb")/homebrew-tap$"),
         re.compile(rb"https://img\.shields\.io/github/v/release/" + REPO_SLUG + rb"(?=\))"),
     ),
     AUTHOR: (
         re.compile(rb"\bMade by (" + AUTHOR + rb")\."),
         re.compile(rb"\bCopyright (?:\xc2\xa9|\(c\)) \d{4} (" + AUTHOR + rb")(?=\.|\r?$)", re.M),
         re.compile(rb'(?m)^authors = \[\{name = "(' + AUTHOR + rb')"\}\]$'),
+        re.compile(rb'(?m)^\s+git config user\.name "(' + AUTHOR + rb')"$'),
+        re.compile(rb'(?m)^\s+git config user\.email "(' + AUTHOR.lower() + rb')@users\.noreply\.github\.com"$'),
     ),
 }
 APPROVED_GIT_IDENTITY = re.compile(

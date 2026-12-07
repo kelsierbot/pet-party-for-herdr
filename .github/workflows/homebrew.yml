@@ -1,0 +1,129 @@
+name: Update Homebrew tap
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to publish to Homebrew (defaults to latest release)
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: homebrew-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish-homebrew-formula:
+    runs-on: ubuntu-24.04
+    if: ${{ !github.event.release.prerelease && !github.event.release.draft }}
+    env:
+      HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+      RELEASE_TAG: ${{ inputs.tag || github.event.release.tag_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check tap token
+        id: token
+        run: |
+          if [ -n "$HOMEBREW_TAP_TOKEN" ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "HOMEBREW_TAP_TOKEN secret is not set; the tap workflow handles scheduled updates."
+          fi
+
+      - name: Checkout Homebrew tap
+        if: steps.token.outputs.available == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: kelsierbot/homebrew-tap
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          persist-credentials: true
+
+      - name: Update pet-party formula
+        if: steps.token.outputs.available == 'true'
+        id: update
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          import pathlib
+          import re
+          import urllib.request
+
+          repo = os.environ["GITHUB_REPOSITORY"]
+          tag = os.environ.get("RELEASE_TAG", "").strip()
+          if not tag:
+              req = urllib.request.Request(
+                  f"https://api.github.com/repos/{repo}/releases/latest",
+                  headers={
+                      "Accept": "application/vnd.github+json",
+                      "Authorization": f"Bearer {os.environ['GH_TOKEN']}",
+                      "User-Agent": "pet-party-homebrew-sync",
+                  },
+              )
+              with urllib.request.urlopen(req, timeout=30) as resp:
+                  tag = json.load(resp)["tag_name"]
+
+          if not re.fullmatch(r"v\d+\.\d+\.\d+", tag):
+              raise SystemExit(f"Unsupported release tag format: {tag!r}")
+
+          version = tag.removeprefix("v")
+          new_url = f"https://github.com/{repo}/archive/refs/tags/{tag}.tar.gz"
+          formula_path = pathlib.Path("Formula/pet-party.rb")
+          text = formula_path.read_text(encoding="utf-8")
+
+          url_match = re.search(r'^  url "([^"]+)"$', text, re.M)
+          if not url_match:
+              raise SystemExit("Could not find url line in Formula/pet-party.rb")
+          if url_match.group(1) == new_url:
+              print(f"Formula/pet-party.rb is already at {tag}")
+              with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+                  out.write("changed=false\n")
+              raise SystemExit(0)
+
+          req = urllib.request.Request(new_url, headers={"User-Agent": "pet-party-homebrew-sync"})
+          digest = hashlib.sha256()
+          with urllib.request.urlopen(req, timeout=60) as resp:
+              while chunk := resp.read(65536):
+                  digest.update(chunk)
+          new_sha = digest.hexdigest()
+
+          updated, n_url = re.subn(
+              r'^  url "[^"]+"$',
+              f'  url "{new_url}"',
+              text,
+              count=1,
+              flags=re.M,
+          )
+          updated, n_sha = re.subn(
+              r'^  sha256 "[0-9a-f]{64}"$',
+              f'  sha256 "{new_sha}"',
+              updated,
+              count=1,
+              flags=re.M,
+          )
+          if n_url != 1 or n_sha != 1:
+              raise SystemExit("Failed to update url or sha256 in Formula/pet-party.rb")
+
+          formula_path.write_text(updated, encoding="utf-8")
+          print(f"Updated Formula/pet-party.rb to {tag} ({new_sha})")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write("changed=true\n")
+              out.write(f"version={version}\n")
+          PY
+
+      - name: Commit and push formula
+        if: steps.token.outputs.available == 'true' && steps.update.outputs.changed == 'true'
+        run: |
+          ruby -c Formula/pet-party.rb
+          git config user.name "Starshade"
+          git config user.email "starshade@users.noreply.github.com"
+          git add Formula/pet-party.rb
+          git commit -m "pet-party ${{ steps.update.outputs.version }}"
+          git push

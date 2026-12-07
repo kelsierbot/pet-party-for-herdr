@@ -116,6 +116,13 @@ plugin build uses `python3`. On Windows it uses the `py -3` launcher. Windows
 plugin support is in preview. Use the standalone installation if the plugin
 cannot open a pane. [Herdr plugin documentation](https://herdr.dev/tui/docs/plugins/)
 
+### Homebrew (macOS and Linux)
+
+```sh
+brew install kelsierbot/tap/pet-party
+pet-party setup
+```
+
 ### Linux and macOS
 
 Download the installer from Releases. Keep its matching checksum if you want to
