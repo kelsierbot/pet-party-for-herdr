@@ -127,7 +127,7 @@ jobs:
           if [ -n "$previous" ]; then
             gh run download "$previous" -p 'compat-*' -D previous || true
           fi
-      - uses: actions/github-script@v7
+      - uses: actions/github-script@v9
         env:
           EXPECTED: ${{ needs.versions.outputs.matrix }}
           WSL_LANES: ${{ needs.versions.outputs.wsl }}
