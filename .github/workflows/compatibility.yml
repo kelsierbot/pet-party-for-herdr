@@ -60,7 +60,7 @@ jobs:
           SERVICE: ${{ matrix.service }}
         shell: bash
         run: python ci/compat_lane.py "$HERDR_TAG" "$CHANNEL" "$PLATFORM" "$SERVICE"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: compat-${{ matrix.channel }}-${{ matrix.platform }}
@@ -95,7 +95,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           wsl -d Ubuntu-24.04 -- bash ci/wsl-smoke.sh
           exit $LASTEXITCODE
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: compat-${{ matrix.channel }}-wsl
