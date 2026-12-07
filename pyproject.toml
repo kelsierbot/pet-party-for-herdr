@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pet-party-for-herdr"
+version = "0.1.0"
+description = "Pixel pets and agent tools for the Herdr terminal"
+requires-python = ">=3.10"
+readme = "README.md"
+license = {file = "LICENSE"}
+authors = [{name = "Starshade"}]
+dependencies = []
+
+[project.scripts]
+pet-party = "pet_party.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+pet_party = ["compatibility.json", "rules.example.txt"]

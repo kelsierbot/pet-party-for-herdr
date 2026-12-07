@@ -1,0 +1,9 @@
+/AUDIT-REPORT.md
+__pycache__/
+*.pyc
+/out/
+/.venv/
+/.work/
+/build/
+/dist/
+*.egg-info/
