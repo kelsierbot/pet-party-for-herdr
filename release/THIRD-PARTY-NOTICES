@@ -1,0 +1,10 @@
+Pet Party for Herdr standalone distribution
+
+Pet Party uses the Python standard library and a PyInstaller bootloader in its
+standalone executable. The archive includes their licenses as PYTHON-LICENSE
+and PYINSTALLER-LICENSE. PyInstaller's license describes its bootloader
+exception for packaged programs. The accompanying build receipt identifies the
+versions used for each platform.
+
+Herdr TUI is a separate download. Its contributors distribute it under
+Apache-2.0. Pet Party archives do not contain a Herdr binary.

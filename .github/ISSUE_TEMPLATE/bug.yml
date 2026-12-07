@@ -1,0 +1,38 @@
+name: Report a bug
+description: Report a problem in Pet Party for Herdr
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: Use sample names. Check logs and screenshots for private paths, machine names, account details, and prompt text.
+  - type: input
+    id: platform
+    attributes:
+      label: OS, CPU, and terminal
+      placeholder: Ubuntu x64, Kitty
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Pet Party and Herdr TUI versions
+      placeholder: Pet Party 0.1.0, Herdr 0.9.5
+    validations:
+      required: true
+  - type: dropdown
+    id: install-route
+    attributes:
+      label: Installation method
+      options:
+        - Herdr plugin
+        - Standalone installer
+        - Python package
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Include the expected result and the result you got.
+    validations:
+      required: true

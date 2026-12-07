@@ -1,0 +1,131 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v[0-9]*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Require green tests and compatibility checks for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for workflow in ci.yml compatibility.yml; do
+            green=$(gh run list --workflow "$workflow" --commit "$GITHUB_SHA" --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+            if [ -z "$green" ]; then
+              echo "::error::$workflow must pass on the tagged commit."
+              exit 1
+            fi
+          done
+
+  build:
+    name: Build ${{ matrix.platform }}
+    needs: preflight
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {platform: linux-x64, runner: ubuntu-22.04}
+          - {platform: linux-arm64, runner: ubuntu-22.04-arm}
+          - {platform: macos-x64, runner: macos-15-intel}
+          - {platform: macos-arm64, runner: macos-15}
+          - {platform: windows-x64, runner: windows-2025}
+    env:
+      HERDR_DISABLE_SOUND: '1'
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: ${{ endsWith(matrix.platform, '-arm64') && 'arm64' || 'x64' }}
+      - run: python -m pip install -r release/requirements.txt
+      - name: Audit the standalone build dependencies
+        if: matrix.platform == 'linux-x64'
+        run: |
+          python -m pip install pip-audit
+          pip-audit -r release/requirements.txt
+      - run: python release/package.py ${{ matrix.platform }} dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-${{ matrix.platform }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: package-*
+          path: dist
+          merge-multiple: true
+      - run: python release/assemble.py "$GITHUB_REF_NAME" dist
+      - name: Publish the verified tag and assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag
+          --title "Pet Party for Herdr $GITHUB_REF_NAME" --notes-file release-notes.md
+
+  installer-check:
+    needs: publish
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: ubuntu-24.04, arch: x64}
+          - {runner: ubuntu-24.04-arm, arch: arm64}
+          - {runner: macos-15-intel, arch: x64}
+          - {runner: macos-15, arch: arm64}
+          - {runner: windows-2025, arch: x64}
+          - {runner: windows-11-arm, arch: x64}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    env:
+      HERDR_DISABLE_SOUND: '1'
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: ${{ matrix.arch }}
+      - run: python -m pip install .
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: python -m release.install_check "$GITHUB_REF_NAME" "$GITHUB_REPOSITORY"

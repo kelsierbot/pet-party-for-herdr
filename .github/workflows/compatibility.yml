@@ -1,0 +1,135 @@
+name: Herdr compatibility
+
+on:
+  schedule:
+    - cron: '17 7 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: herdr-compatibility
+  cancel-in-progress: false
+
+jobs:
+  versions:
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.resolve.outputs.matrix }}
+      wsl: ${{ steps.resolve.outputs.wsl }}
+      latest: ${{ steps.resolve.outputs.latest }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python ci/compat_matrix.py >> "$GITHUB_OUTPUT"
+
+  smoke:
+    name: ${{ matrix.channel }} / ${{ matrix.platform }}
+    needs: versions
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 12
+    continue-on-error: ${{ matrix.channel == 'preview' }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.versions.outputs.matrix) }}
+    env:
+      HERDR_DISABLE_SOUND: '1'
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: ${{ (matrix.platform == 'linux-arm64' || matrix.platform == 'macos-arm64') && 'arm64' || 'x64' }}
+      - name: Run isolated compatibility tests
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HERDR_TAG: ${{ matrix.tag }}
+          CHANNEL: ${{ matrix.channel }}
+          PLATFORM: ${{ matrix.platform }}
+          SERVICE: ${{ matrix.service }}
+        shell: bash
+        run: python ci/compat_lane.py "$HERDR_TAG" "$CHANNEL" "$PLATFORM" "$SERVICE"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compat-${{ matrix.channel }}-${{ matrix.platform }}
+          path: compat-result.json
+          if-no-files-found: warn
+          retention-days: 30
+
+  wsl:
+    name: ${{ matrix.channel }} / WSL
+    needs: versions
+    runs-on: windows-2025
+    timeout-minutes: 18
+    continue-on-error: ${{ matrix.channel == 'preview' }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.versions.outputs.wsl) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: Ubuntu/WSL/.github/actions/wsl-install@c1984d32aea99733825250f86df5f9f6d7e284c3
+        with:
+          distro: Ubuntu-24.04
+      - name: Verify WSL and run the Linux smoke
+        env:
+          HERDR_TAG: ${{ matrix.tag }}
+          CHANNEL: ${{ matrix.channel }}
+          WSLENV: HERDR_TAG:CHANNEL
+        shell: pwsh
+        run: |
+          wsl -d Ubuntu-24.04 -u root -- bash -lc 'apt-get update -qq && apt-get install -y python3-venv'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          wsl -d Ubuntu-24.04 -- bash ci/wsl-smoke.sh
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compat-${{ matrix.channel }}-wsl
+          path: compat-result.json
+          if-no-files-found: warn
+          retention-days: 30
+
+  report:
+    if: always() && needs.versions.result == 'success' && github.ref_name == github.event.repository.default_branch
+    needs: [versions, smoke, wsl]
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: compat-*
+          path: reports
+      - name: Read previous green schema
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          previous=$(gh run list --workflow compatibility.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          if [ -n "$previous" ]; then
+            gh run download "$previous" -p 'compat-*' -D previous || true
+          fi
+      - uses: actions/github-script@v7
+        env:
+          EXPECTED: ${{ needs.versions.outputs.matrix }}
+          WSL_LANES: ${{ needs.versions.outputs.wsl }}
+          LATEST_STABLE: ${{ needs.versions.outputs.latest }}
+        with:
+          script: await require('./ci/compat_report.cjs')({github, context, core})
