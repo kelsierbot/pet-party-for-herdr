@@ -2,3 +2,251 @@
 > **TERMINAL ONLY.** This is an unofficial add-on for **Herdr TUI**, the `herdr` terminal program from `herdrdev/herdr`. It does **not** work with the Herdr desktop app, Herdr phone apps, `herdr-app`, or `herdr-core`. Those products have separate agents and sessions. No desktop, phone, or web interface is included.
 
 # Pet Party for Herdr
+
+![Pet Party for Herdr. Three pixel pets show working, done, and needs input.](assets/readme/banner.svg)
+
+[![Tests](https://github.com/kelsierbot/pet-party-for-herdr/actions/workflows/ci.yml/badge.svg)](https://github.com/kelsierbot/pet-party-for-herdr/actions/workflows/ci.yml)
+[![Herdr compatibility](https://github.com/kelsierbot/pet-party-for-herdr/actions/workflows/compatibility.yml/badge.svg)](https://github.com/kelsierbot/pet-party-for-herdr/actions/workflows/compatibility.yml)
+[![Release](https://img.shields.io/github/v/release/kelsierbot/pet-party-for-herdr)](https://github.com/kelsierbot/pet-party-for-herdr/releases)
+[![License MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+![Linux, macOS, Windows, and WSL](https://img.shields.io/badge/OS-Linux%20%7C%20macOS%20%7C%20Windows%20%7C%20WSL-475985)
+
+Made by Starshade. An unofficial add-on for Herdr TUI. Herdr is a separate
+project by its contributors.
+
+<a href="https://ko-fi.com/F2F21E0DK0"><img alt="Support Pet Party on Ko-fi" src="https://storage.ko-fi.com/cdn/kofi6.png" height="36"></a>
+
+## Why Pet Party
+
+When agents share a terminal workspace, their states can be hard to see.
+Pet Party gives each agent a pixel pet and keeps a short activity log. Live tab
+names show which agents are working, idle, done, or waiting for input.
+
+The setup wizard lets you choose features and save model slots for recurring
+tasks. Use a slot to open an agent in the pane on the right. Add a prompt to pass
+the saved task rules to the agent. Reserve a scarce model for selected tasks and
+add backups from the plans you already use.
+
+## Views and automation
+
+| Feature | What it does |
+| --- | --- |
+| Pets | Animates local agents and agents on saved machines that you select. |
+| Agent log | Keeps recent start, state, and stop observations. |
+| Live tab names | Updates labels with agent names and state icons. Keeps manual labels until their agent set changes. |
+| Model slots and rules | Stores a preferred model and backups for each task. |
+| Agent watcher | Closes a tracked pane after the agent reports completion. Leaves input requests open. |
+| Machine watch | Checks selected saved SSH machines each minute. Disables after three failed checks and re-enables machines that it disabled. |
+| Plan limits · experimental | Shows usage meters from selected providers when data is available. Off by default. |
+| Weekly ranking · experimental | Compares selected coding models with a public benchmark. Suggests a slot order by default. Off until enabled. |
+
+### Screenshots
+
+| View | Planned capture |
+| --- | --- |
+| Animated demo | A short WebP of fictional agents changing state. |
+| Pets | The same sample workspace in half-block and Kitty graphics modes. |
+| Agent log and live tabs | A sample terminal with activity history and changing tab labels. |
+| Setup | The wizard review in a clean terminal. |
+| Plan limits | Fictional usage values with experimental status visible. |
+
+## Requirements
+
+<!-- compatibility-range --> Tested Herdr range: **0.9.5–0.9.5**.
+
+Install **Herdr TUI** first and start its server. Then install Pet Party. The
+plugin and source routes need Python 3.10 or later. Standalone archives include
+a Python runtime. The machine watcher and optional remote limit source need an
+OpenSSH client and already configured non-interactive access.
+
+| Platform | Standalone build | Service | Graphics target |
+| --- | --- | --- | --- |
+| Linux | x64 and ARM64 | systemd user or cron | Half-block. Kitty when detected. |
+| macOS | Intel and Apple silicon | LaunchAgent | Half-block. Kitty when detected. |
+| Windows | x64, including x64 emulation on ARM64 | Task Scheduler | Half-block. |
+| WSL | Linux x64 or ARM64 inside WSL | systemd user or cron | Half-block. Kitty when detected. |
+
+The compatibility workflow covers the platform targets. Terminal rendering can
+vary with the font and outer terminal. For an on-screen check, use Ghostty,
+Kitty, WezTerm, Alacritty, foot, or Windows Terminal. Android and Termux are outside
+the supported range. [Herdr TUI installation](https://herdr.dev/tui/docs/install/)
+
+## Install
+
+### Herdr plugin
+
+Run this command from a terminal with the Herdr TUI CLI installed.
+
+```sh
+herdr plugin install kelsierbot/pet-party-for-herdr
+```
+
+Open **Pet Party Setup** from the Herdr plugin pane menu. On Linux and macOS the
+plugin build uses `python3`. On Windows it uses the `py -3` launcher. Windows
+plugin support is in preview. Use the standalone installation if the plugin
+cannot open a pane. [Herdr plugin documentation](https://herdr.dev/tui/docs/plugins/)
+
+### Linux and macOS
+
+Download the installer from Releases. Keep its matching checksum if you want to
+verify the installer file before execution.
+
+```sh
+curl -fL -o pet-party-installer.sh https://github.com/kelsierbot/pet-party-for-herdr/releases/latest/download/pet-party-installer.sh
+sh pet-party-installer.sh
+pet-party setup
+```
+
+Add `~/.local/bin` to your shell's PATH if necessary. Use
+`sh pet-party-installer.sh v0.1.0` to pin this version. macOS archives lack a Developer ID signature. Your local security policy can
+affect the first launch.
+
+### Windows
+
+Run these commands in PowerShell. The installer adds the program directory to
+your user PATH. Open a new terminal before you run setup.
+
+```powershell
+$uri = 'https://github.com/kelsierbot/pet-party-for-herdr/releases/latest/download/pet-party-installer.ps1'
+Invoke-WebRequest $uri -OutFile .\pet-party-installer.ps1
+.\pet-party-installer.ps1
+```
+
+```powershell
+pet-party setup
+```
+
+Use the same x64 installer under Windows ARM64 emulation. Builds are unsigned.
+Your device's execution policy may require you to verify and allow the
+downloaded files. To upgrade a running standalone build on Windows, remove the
+Pet Party service first and run setup again after the upgrade.
+
+### WSL
+
+Use the Linux commands **inside WSL**. Install and start **Herdr TUI inside the
+same distribution**. Choose cron in setup if the systemd user manager is
+unavailable. Start cron through your distribution's normal service tools.
+
+### Python package from source
+
+```sh
+pipx install 'git+https://github.com/kelsierbot/pet-party-for-herdr.git@v0.1.0'
+pet-party setup
+```
+
+A local checkout also supports `python -m pip install .`. You can use
+`python -m pet_party` if the console entry point is outside your PATH.
+
+## Set up your workspace
+
+1. Start Herdr TUI and sign in to the agent CLIs you want to use.
+2. Run `pet-party setup --dry-run` or preview the plan from a terminal.
+3. Select your plans, model IDs, scarce model, saved machines, and features.
+4. Review the configuration paths and service manager. Confirm to apply them.
+5. Approve the optional one-agent smoke test if you want to spend plan quota.
+
+The wizard merges generated entries into `slots.json` and keeps your custom
+entries. It backs up changed configuration files in its own `backup` directory.
+It writes default agent rules when you do not have a rules file. It leaves
+provider sign-in, permission settings, and workspace trust to each provider.
+For an offline preview of the setup review, run
+`pet-party setup --dry-run --defaults --service none`.
+
+The **none** service option leaves background work for a manual
+`pet-party service` session. Cron runs a single pass per minute. A systemd,
+LaunchAgent, or Task Scheduler service runs continuously in the background.
+Plugin setup can keep your selected display tabs open. With the standalone or
+Python route, open the views in Herdr panes with the commands below.
+
+| File or directory | Linux and macOS | Windows |
+| --- | --- | --- |
+| Settings, slots, rules, backups | `${XDG_CONFIG_HOME:-~/.config}/pet-party` | `%APPDATA%\pet-party` |
+| Runtime, logs, ownership records | `${XDG_STATE_HOME:-~/.local/state}/pet-party` | `%LOCALAPPDATA%\pet-party` |
+
+Run `pet-party uninstall --dry-run` to preview service removal. Run
+`pet-party uninstall` from the same user account to remove Pet Party's
+service and owned settings. Review or delete the remaining backups and reports
+when you no longer need them. If you installed the Herdr plugin, unregister it
+after uninstalling the service with `herdr plugin uninstall pet-party.herdr`.
+
+## Daily use
+
+```sh
+pet-party pets
+pet-party agent-log --watch
+pet-party slot list
+pet-party slot run code --prompt "Run the unit tests and report the result."
+```
+
+Use the arrow keys or **h j k l** to move between pets. Press **Enter** to focus
+an agent. **PgUp** and **PgDn** scroll. **?** opens help and **q** closes the
+view. Use `pet-party pets --half` if a terminal has trouble with Kitty graphics.
+Run `pet-party demo` for an overview with sample data and no Herdr server.
+
+Slots include `code`, `plan`, `web`, `small`, `ops`, and `ask`, plus any
+available backup slots such as `code-b1`. `--prompt` sends the task and the
+rules to the new agent. Agents tracked by the watcher finish with a line that
+contains only `JOB DONE`. A line that starts with `NEEDS OWNER:` leaves the pane
+open. Agent state must also be idle or done before a completion marker can
+close a pane.
+
+### Experimental features
+
+- To show usage, enable plan limits and run `pet-party limits --watch`. Codex
+  uses recent local usage records. Claude Code needs status-line JSON sent to
+  `pet-party limits --capture-claude`. Add that command to your own status-line
+  pipeline if you want this meter. Antigravity and OpenCode use their usage CLI
+  commands, which may contact the provider. A remote collector needs the same
+  setup and `pet-party` on its SSH command path.
+- To preview a slot order, enable weekly ranking and run `pet-party ranking`.
+  It fetches the public VulcanBench coding board and compares generated
+  `code` and `small` choices. Set optional `ranking_aliases` in `slots.json`
+  to match your CLI model IDs to benchmark labels. Automatic updates require a
+  separate opt-in. Each update saves the previous slots file.
+
+## Privacy and troubleshooting
+
+Pet Party has no telemetry and plays no sound. Herdr manages its own notification
+settings. The agent log keeps names, states, and times locally. It does not
+store prompts or transcripts. The watcher checks a short section of tracked
+pane output for completion markers and discards that text. Keep names neutral
+if the terminal is visible to someone else.
+
+- Run `pet-party doctor` to check the Herdr executable, running server, and API
+  schema. Use `HERDR_BIN_PATH` if Herdr is outside your PATH.
+- If a machine is offline, check its saved SSH profile in Herdr first. Machine
+  watch uses strict host key checking and never asks for a password. It leaves
+  machines unchanged when SSH reports an authentication or host key error.
+- If the server is unavailable, verify that the add-on runs under the same
+  account and connects to the same Herdr TUI session. A desktop or phone
+  session cannot supply the TUI API.
+- If a Herdr update falls outside the tested range, use the demo and read-only
+  commands while the compatibility workflow runs. For an explicit override,
+  put `--allow-untested-herdr` before the subcommand.
+
+The weekly workflow checks the minimum and latest stable Herdr releases. It
+also reports on preview builds. Required failures get a GitHub issue for the
+affected version and platform. [Compatibility reports](https://github.com/kelsierbot/pet-party-for-herdr/actions/workflows/compatibility.yml)
+
+## Development
+
+Run the checks below from a checkout. The [contribution guide](CONTRIBUTING.md)
+covers isolated smoke tests and the release process.
+
+```sh
+python -m pip install -e .
+python -m unittest discover -v
+pet-party demo --plain
+```
+
+## Support
+
+A donation is **never required, but appreciated** for Pet Party's development.
+
+<a href="https://ko-fi.com/F2F21E0DK0"><img alt="Support Pet Party on Ko-fi" src="https://storage.ko-fi.com/cdn/kofi6.png" height="36"></a>
+
+## License
+
+The MIT license lets you use, modify, and redistribute Pet Party if you keep
+its license and copyright notice. Copyright © 2026 Starshade.
+[MIT license](LICENSE) · [Credits](CREDITS.md) · [Ko-fi](https://ko-fi.com/F2F21E0DK0)
