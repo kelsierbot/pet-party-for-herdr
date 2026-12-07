@@ -1,5 +1,6 @@
 """Monitor selected saved SSH machines. Only re-enable machines we disabled."""
 
+import os
 import re
 import shutil
 import subprocess
@@ -8,7 +9,11 @@ from concurrent.futures import ThreadPoolExecutor
 from .paths import read_json, state_dir, write_json
 
 # Herdr stores a destination, not shell syntax. OpenSSH resolves the user's aliases.
-TARGET = re.compile(r"(?:[\w.-]+@)?(?:[\w.-]+|\[[a-fA-F0-9:]+\]|[a-fA-F0-9:]+)")
+TARGET = re.compile(
+    r"(?:ssh://)?(?:[\w.-]+@)?(?:[\w.-]+(?::\d{1,5})?|\[[a-fA-F0-9:]+\](?::\d{1,5})?|[a-fA-F0-9:]+)"
+)
+NETWORK_ERROR = (b"could not resolve hostname", b"connection timed out", b"operation timed out",
+                 b"connection refused", b"no route to host", b"network is unreachable")
 
 
 def reachable(target):
@@ -19,8 +24,14 @@ def reachable(target):
             "-o", "StrictHostKeyChecking=yes", "-o", "ConnectionAttempts=1",
             "--", target, "true"]
     try:
-        return subprocess.run(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                              stderr=subprocess.DEVNULL, timeout=8, check=False).returncode == 0
+        result = subprocess.run(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                stderr=subprocess.PIPE, timeout=8, check=False,
+                                env={**os.environ, "LC_ALL": "C"})
+        if not result.returncode:
+            return True
+        if any(message in result.stderr.lower() for message in NETWORK_ERROR):
+            return False
+        return None
     except subprocess.TimeoutExpired:
         return False
     except OSError:

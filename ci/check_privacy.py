@@ -3,7 +3,6 @@
 import re
 import subprocess
 
-
 SENSITIVE = re.compile(
     rb"\b(?:gh[pousr]_[a-zA-Z0-9]{20,}|github_pat_[a-zA-Z0-9_]{20,}|"
     rb"sk-(?:proj-|ant-)?[a-zA-Z0-9_-]{20,}|AKIA[A-Z0-9]{16}|"

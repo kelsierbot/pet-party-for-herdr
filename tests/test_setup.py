@@ -6,6 +6,7 @@ import plistlib
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from subprocess import CompletedProcess
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 
@@ -125,6 +126,14 @@ class Features(HomeTest):
         log.step([(None, "local", [], None)], now=95)
         self.assertEqual(log.data["history"][0]["stop"], 70)
         self.assertNotIn("Ignored terminal title", log.path.read_text())
+
+    def test_machine_watcher_distinguishes_network_failure_from_authentication(self):
+        with patch.object(machine_watch.shutil, "which", return_value="ssh"), patch.object(
+                machine_watch.subprocess, "run") as run:
+            run.return_value = CompletedProcess([], 255, stderr=b"Permission denied (publickey).")
+            self.assertIsNone(machine_watch.reachable("build-host"))
+            run.return_value = CompletedProcess([], 255, stderr=b"connect failed: Connection timed out")
+            self.assertIs(machine_watch.reachable("build-host"), False)
 
     def test_machine_watcher_only_restores_its_own_changes(self):
         h = Mock()
