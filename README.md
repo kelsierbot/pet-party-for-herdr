@@ -42,37 +42,43 @@ add backups from the plans you already use.
 
 ### Screenshots
 
-All captures show real Pet Party output inside Herdr TUI 0.9.5 with fictional workspaces, agents, and usage figures.
+All captures show real Pet Party output inside Herdr TUI 0.9.5 with fictional saved SSH machines (`studio-tower`, `render-mac`, `lab-pi`, and `travel-laptop`), workspaces, agents, and usage figures.
 
 #### Pets (Kitty graphics)
 
-Live pets for ten fictional agents across all five states (`working`, `needs you`, `done`, `idle`, and `error`), with live tab names in the top bar and the species legend below.
+Live pets for ten fictional agents across local and remote hosts and all five states (`working`, `needs you`, `done`, `idle`, and `error`), with Herdr's saved machines sidebar on the left, live tab names at the top, and the species legend below.
 
-![Pet Party pets view in Kitty graphics mode inside Herdr TUI showing ten fictional agents across five states.](assets/readme/pets-kitty.png)
+![Pet Party pets view in Kitty graphics mode inside Herdr TUI with the saved machines sidebar showing ten fictional agents across four online machines and five states.](assets/readme/pets-kitty.png)
 
 #### Pets (half-block ANSI)
 
-The same workspace rendered with `pet-party pets --half` for terminals without Kitty graphics, including SSH sessions and Windows Terminal.
+The same multi-machine workspace rendered with `pet-party pets --half` for terminals without Kitty graphics, including SSH sessions and Windows Terminal.
 
-![Pet Party pets view in half-block ANSI mode inside Herdr TUI showing the same ten fictional agents.](assets/readme/pets-halfblock.png)
+![Pet Party pets view in half-block ANSI mode inside Herdr TUI with the saved machines sidebar showing the same ten fictional agents.](assets/readme/pets-halfblock.png)
 
 #### Agent log, live tab names, and slots
 
-Recent agent activity across local and remote hosts alongside live tab label transitions, `pet-party doctor`, and configured model slots.
+Recent agent activity across local and remote hosts alongside live tab label transitions, `pet-party doctor`, configured model slots, and Herdr's machines sidebar.
 
-![Pet Party agent log, live tab name dry run, doctor check, and model slot list in a split Herdr tab.](assets/readme/agent-log-live-tabs.png)
+![Pet Party agent log, live tab name dry run, doctor check, and model slot list in a split Herdr tab with saved machines in the left sidebar.](assets/readme/agent-log-live-tabs.png)
+
+#### Machine watch
+
+Automatic SSH health tracking across saved hosts: `studio-tower`, `render-mac`, and `lab-pi` stay online with live remote pets while offline `travel-laptop` is disabled in Herdr's left sidebar and recorded with `"disabled_by_us": true` so it re-enables automatically when reachable again.
+
+![Herdr TUI left sidebar with three online machines and one offline machine disabled by Pet Party machine watch, alongside herdr machine list, herdr machine status, machines.json state, and remote pets.](assets/readme/machine-watch.png)
 
 #### Setup wizard
 
-A dry-run review in a clean terminal showing preflight checks, detected CLIs, feature options, and planned paths before any changes apply.
+A dry-run review inside Herdr TUI showing preflight checks, detected CLIs, saved machines from the left sidebar, feature options, and planned paths before any changes apply.
 
-![Pet Party setup wizard dry-run output in a clean terminal showing detected CLIs, features, and planned paths.](assets/readme/setup-wizard.png)
+![Pet Party setup wizard dry-run output inside Herdr TUI showing detected CLIs, saved machines, features, and planned paths.](assets/readme/setup-wizard.png)
 
 #### Plan limits (experimental)
 
-Opt-in usage meters across four fictional providers, JSON collector output, and a compact split pets pane.
+Opt-in usage meters across four fictional providers, JSON collector output, configured slots, and a compact split pets pane alongside Herdr's machines sidebar.
 
-![Pet Party experimental plan limits meters, JSON output, model slots, and compact pets pane in Herdr TUI.](assets/readme/plan-limits.png)
+![Pet Party experimental plan limits meters, JSON output, model slots, and compact pets pane in Herdr TUI with saved machines in the left sidebar.](assets/readme/plan-limits.png)
 
 ## Requirements
 
