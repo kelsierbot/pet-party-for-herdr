@@ -107,13 +107,20 @@ def isolated(binary):
 def check_setup(home, h, profile, manager=None):
     args = [sys.executable, "-m", "pet_party", "--allow-untested-herdr", "setup",
             "--dry-run", "--defaults"]
-    if manager:
-        args += ["--service", manager]
+    args += ["--service", manager or "none"]
     before = setup_wizard.config_dir().exists(), setup_wizard.state_dir().exists()
     result = subprocess.run(args, env=profile, capture_output=True,
                             stdin=subprocess.DEVNULL, text=True, encoding="utf-8", timeout=25, check=False)
-    assert result.returncode == 0, "wizard dry run failed"
+    assert result.returncode == 0, "default wizard dry run failed"
     assert "Server: ready" in result.stdout and "Dry run complete." in result.stdout, "wizard missed preflight"
+    assert (setup_wizard.config_dir().exists(), setup_wizard.state_dir().exists()) == before
+    questions = [part for part in args if part != "--defaults"]
+    answers = "2\nSample plan\ngpt-demo,gpt-scarce\n2\n2,3\n1,2,3,4,5,6,7,8\nno\n"
+    result = subprocess.run(questions, input=answers, env=profile, capture_output=True,
+                            encoding="utf-8", timeout=25, check=False)
+    assert result.returncode == 0, "interactive wizard dry run failed"
+    assert "8 proposed entries" in result.stdout, "interactive wizard lost the proposed slots"
+    assert "Dry run complete." in result.stdout
     assert (setup_wizard.config_dir().exists(), setup_wizard.state_dir().exists()) == before
     settings = {
         "features": ["slots"], "service_argv": [], "manager": "none",

@@ -136,10 +136,10 @@ def survey(herdr, old, dry_run, defaults, service_mode):
     for key in plans:
         while True:
             value = ask(f"Plan name for {slots.PLANS[key]}.", old.get("plans", {}).get(key) or "default", defaults)
-            if slots.MODEL_ID.fullmatch(value):
+            if value and value == display_text(value, 64):
                 names[key] = value
                 break
-            print("Use letters, numbers, dots, underscores, or dashes.")
+            print("Enter a plan name with up to 64 printable characters.")
     models = []
     for key in plans:
         saved = [model or "default" for kind, model in old.get("models", []) if kind == key]

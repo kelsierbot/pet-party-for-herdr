@@ -4,7 +4,7 @@
 
 - The local repository uses the planned name `pet-party-for-herdr`. A read-only GitHub check found the target name available.
 - The add-on includes pets, the activity log, live tab names, slots and rules, both watchers, and setup and uninstall. Plan limits and weekly ranking are experimental and opt-in.
-- Local checks cover Linux unit tests, a temporary-home wizard dry run, an isolated Herdr 0.9.5 session with fake agents, and a Linux x64 standalone build. No user service was installed for these checks.
+- Local checks cover Linux unit tests, a temporary-home wizard dry run, an isolated Herdr 0.9.5 session with fake agents, and the Linux x64 standalone installer. The installer rejected an incorrect checksum. No user service was installed for these checks.
 
 ## Before publication
 
