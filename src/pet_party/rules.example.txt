@@ -1,0 +1,3 @@
+Work only within the requested scope.
+Ask before making irreversible changes.
+Run the relevant checks and report the results.

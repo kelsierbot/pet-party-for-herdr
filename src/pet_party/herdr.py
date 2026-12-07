@@ -21,9 +21,16 @@ class HerdrError(RuntimeError):
     pass
 
 
+CREDENTIAL = re.compile(
+    r"(?i)\b(?:sk-[a-z0-9_-]{12,}|gh[pousr]_[a-z0-9]{12,}|github_pat_[a-z0-9_]{12,}|"
+    r"eyJ[a-z0-9_-]+\.[a-z0-9_-]+\.[a-z0-9_-]+|(?:bearer|basic) +[a-z0-9_+/.=-]{12,})"
+)
+
+
 def display_text(value, maximum=80):
     """Strip control characters and bound text before it reaches a terminal."""
-    return "".join(ch for ch in str(value) if ch.isprintable())[:maximum]
+    text = "".join(ch for ch in str(value) if ch.isprintable())
+    return CREDENTIAL.sub("[redacted]", text)[:maximum]
 
 
 def version_tuple(value):
@@ -131,11 +138,26 @@ class Herdr:
     def pane_read(self, pane, lines=100):
         return self.text("pane", "read", pane, "--source", "recent-unwrapped", "--lines", str(lines))
 
-    def close_owned(self, pane_id, terminal_id):
+    def owns(self, pane_id, terminal_id):
         if not terminal_id:
             return False
         result = self.json("pane", "get", pane_id)
-        if result["pane"].get("terminal_id") != terminal_id:
+        return result["pane"].get("terminal_id") == terminal_id
+
+    def new_tab(self, label, cwd=None, workspace=None):
+        args = ["tab", "create", "--label", label, "--no-focus"]
+        if cwd is not None:
+            args += ["--cwd", str(cwd)]
+        if workspace:
+            args += ["--workspace", workspace]
+        return self.mutate(*args)["root_pane"]
+
+    def start_agent(self, name, kind, pane, args=()):
+        return self.mutate("agent", "start", name, "--kind", kind, "--pane", pane,
+                           "--", *args, timeout=38)
+
+    def close_owned(self, pane_id, terminal_id):
+        if not self.owns(pane_id, terminal_id):
             return False
         self.mutate("pane", "close", pane_id)
         return True

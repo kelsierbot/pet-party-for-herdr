@@ -1,0 +1,84 @@
+"""Monitor selected saved SSH machines. Only re-enable machines we disabled."""
+
+from concurrent.futures import ThreadPoolExecutor
+import re
+import shutil
+import subprocess
+
+from .paths import read_json, state_dir, write_json
+
+
+# Herdr stores a destination, not shell syntax. OpenSSH resolves the user's aliases.
+TARGET = re.compile(r"(?:[\w.-]+@)?(?:[\w.-]+|\[[a-fA-F0-9:]+\]|[a-fA-F0-9:]+)")
+
+
+def reachable(target):
+    ssh = shutil.which("ssh")
+    if not ssh or not isinstance(target, str) or not TARGET.fullmatch(target):
+        return None
+    argv = [ssh, "-n", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5",
+            "-o", "StrictHostKeyChecking=yes", "-o", "ConnectionAttempts=1",
+            "--", target, "true"]
+    try:
+        return subprocess.run(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                              stderr=subprocess.DEVNULL, timeout=8).returncode == 0
+    except subprocess.TimeoutExpired:
+        return False
+    except OSError:
+        return None
+
+
+def step(herdr, selected, path=None, probe=reachable):
+    path = path or state_dir() / "machines.json"
+    state = read_json(path, {})
+    rows = [row for row in herdr.machines() if row["id"] in selected]
+    current = {}
+    candidates = []
+    for row in rows:
+        machine = row["id"]
+        previous = state.get(machine, {})
+        if previous.get("target") != row.get("target"):
+            previous = {"target": row.get("target"), "failures": 0, "disabled_by_us": False}
+        current[machine] = previous
+        # A manual re-enable cancels our earlier ownership of the disabled state.
+        if row["enabled"] and previous["disabled_by_us"]:
+            previous.update(failures=0, disabled_by_us=False)
+        if row["enabled"] or previous["disabled_by_us"]:
+            candidates.append(row)
+        else:
+            previous["failures"] = 0
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        results = list(pool.map(probe, (row.get("target") for row in candidates)))
+    for row, reply in zip(candidates, results):
+        machine = row["id"]
+        mark = current[machine]
+        if reply is None:
+            continue
+        if reply:
+            mark["failures"] = 0
+            if not row["enabled"] and mark["disabled_by_us"]:
+                herdr.mutate("machine", "enable", machine)
+                mark["disabled_by_us"] = False
+                write_json(path, current)
+        elif row["enabled"]:
+            mark["failures"] += 1
+            if mark["failures"] >= 3:
+                herdr.mutate("machine", "disable", machine)
+                mark.update(disabled_by_us=True, failures=0)
+                write_json(path, current)
+    if current != state or rows:
+        write_json(path, current)
+
+
+def restore(herdr, path=None):
+    path = path or state_dir() / "machines.json"
+    records = read_json(path, {})
+    if any(record.get("disabled_by_us") for record in records.values()):
+        for row in herdr.machines():
+            mark = records.get(row["id"], {})
+            if mark.get("disabled_by_us") and mark.get("target") == row.get("target"):
+                if not row["enabled"]:
+                    herdr.mutate("machine", "enable", row["id"])
+                mark["disabled_by_us"] = False
+                write_json(path, records)
+    path.unlink(missing_ok=True)
