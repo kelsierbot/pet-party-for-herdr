@@ -126,11 +126,30 @@ class Herdr:
         self.check_mutation()
         return self.json(*args, **kwargs)
 
+    def mutate_text(self, *args, **kwargs):
+        self.check_mutation()
+        return self.text(*args, **kwargs)
+
+    def schema_methods(self):
+        schema = self.json("api", "schema", "--json")
+        try:
+            variants = schema["schemas"]["request"]["oneOf"]
+            return {variant["properties"]["method"]["const"] for variant in variants}
+        except (KeyError, TypeError):
+            raise HerdrError("Herdr did not return its TUI API schema.") from None
+
     def machines(self):
         result = self.json("machine", "list", "--json")
         if not isinstance(result, list):
             raise HerdrError("Herdr returned an unexpected machine list.")
         return result
+
+    def open_display(self, plugin_id, entrypoint, workspace=None):
+        args = ["plugin", "pane", "open", "--plugin", plugin_id, "--entrypoint",
+                entrypoint, "--placement", "tab", "--no-focus"]
+        if workspace:
+            args += ["--workspace", workspace]
+        return self.mutate(*args)["plugin_pane"]["pane"]
 
     def agents(self, machine=None):
         return self.json("agent", "list", machine=machine)["agents"]

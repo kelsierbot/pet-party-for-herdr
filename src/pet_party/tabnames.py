@@ -92,13 +92,13 @@ class Namer:
             if st is None:
                 # a new tab, or the first run: the main tab keeps its own name,
                 # a job tab becomes dynamic.
-                st = {"set": label, "pin": strip_icons(label) if main else None,
+                st = {"set": label, "original": label, "pin": strip_icons(label) if main else None,
                       "panes": panes}
                 self.state[tid] = st
                 self.dirty = True
             elif strip_icons(label) != strip_icons(st["set"]):
                 # renamed by someone else (icon changes are only ours): pin it
-                st.update(pin=strip_icons(label) or None, panes=panes)
+                st.update(pin=strip_icons(label) or None, panes=panes, original=label)
                 self.dirty = True
             if st["pin"] is not None and not main and panes != st["panes"]:
                 st.update(pin=None, panes=panes)     # agents changed: dynamic again
@@ -122,3 +122,18 @@ class Namer:
                 self.dirty = True
         self.save()
         return out
+
+
+def restore(herdr):
+    path = state_dir() / "tab-names.json"
+    state = read_json(path, {})
+    if state:
+        tabs = herdr.json("tab", "list")["tabs"]
+        for tab in tabs:
+            tid = tab["tab_id"]
+            label = tab.get("label") or ""
+            record = state.get(tid, {})
+            original = record.get("original")
+            if original is not None and strip_icons(label) == strip_icons(record["set"]) and label != original:
+                herdr.mutate("tab", "rename", tid, original)
+    path.unlink(missing_ok=True)

@@ -31,7 +31,15 @@ def reachable(target):
 def step(herdr, selected, path=None, probe=reachable):
     path = path or state_dir() / "machines.json"
     state = read_json(path, {})
-    rows = [row for row in herdr.machines() if row["id"] in selected]
+    all_rows = herdr.machines()
+    for row in all_rows:
+        mark = state.get(row["id"], {})
+        if row["id"] not in selected and mark.get("disabled_by_us") and mark.get("target") == row.get("target"):
+            if not row["enabled"]:
+                herdr.mutate_text("machine", "enable", row["id"])
+            state.pop(row["id"])
+            write_json(path, state)
+    rows = [row for row in all_rows if row["id"] in selected]
     current = {}
     candidates = []
     for row in rows:
@@ -57,13 +65,13 @@ def step(herdr, selected, path=None, probe=reachable):
         if reply:
             mark["failures"] = 0
             if not row["enabled"] and mark["disabled_by_us"]:
-                herdr.mutate("machine", "enable", machine)
+                herdr.mutate_text("machine", "enable", machine)
                 mark["disabled_by_us"] = False
                 write_json(path, current)
         elif row["enabled"]:
             mark["failures"] += 1
             if mark["failures"] >= 3:
-                herdr.mutate("machine", "disable", machine)
+                herdr.mutate_text("machine", "disable", machine)
                 mark.update(disabled_by_us=True, failures=0)
                 write_json(path, current)
     if current != state or rows:
@@ -78,7 +86,7 @@ def restore(herdr, path=None):
             mark = records.get(row["id"], {})
             if mark.get("disabled_by_us") and mark.get("target") == row.get("target"):
                 if not row["enabled"]:
-                    herdr.mutate("machine", "enable", row["id"])
+                    herdr.mutate_text("machine", "enable", row["id"])
                 mark["disabled_by_us"] = False
                 write_json(path, records)
     path.unlink(missing_ok=True)

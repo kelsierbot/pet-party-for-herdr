@@ -571,7 +571,7 @@ class Pane:
         with terminal_mode():
             os.write(1, b"\x1b[?1049h\x1b[?25l\x1b[?7l\x1b[?1000h\x1b[?1006h")
             try:
-                if self.mode_arg != "half" and (kitty_ok() or self.mode_arg == "kitty"):
+                if self.mode_arg != "half" and kitty_ok():
                     self.kitty = Kitty(12, 24)
                 self.poller.start()
                 while True:

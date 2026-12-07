@@ -1,0 +1,82 @@
+id = "pet-party.herdr"
+name = "Pet Party for Herdr"
+version = "0.1.0"
+min_herdr_version = "0.9.5"
+description = "Animated pixel pets and agent tools for the Herdr terminal"
+platforms = ["linux", "macos", "windows"]
+
+[[build]]
+platforms = ["linux", "macos"]
+command = ["python3", "plugin_entry.py", "build"]
+
+[[build]]
+platforms = ["windows"]
+command = ["py", "-3", "plugin_entry.py", "build"]
+
+[[actions]]
+id = "doctor"
+title = "Pet Party Doctor"
+platforms = ["linux", "macos"]
+command = ["./.venv/bin/python", "plugin_entry.py", "doctor"]
+
+[[panes]]
+id = "setup"
+title = "Pet Party Setup"
+placement = "tab"
+platforms = ["linux", "macos"]
+command = ["./.venv/bin/python", "plugin_entry.py", "setup"]
+
+[[panes]]
+id = "pets"
+title = "Pets"
+placement = "tab"
+platforms = ["linux", "macos"]
+command = ["./.venv/bin/python", "plugin_entry.py", "pets"]
+
+[[panes]]
+id = "agent-log"
+title = "Agent Log"
+placement = "tab"
+platforms = ["linux", "macos"]
+command = ["./.venv/bin/python", "plugin_entry.py", "agent-log", "--watch"]
+
+[[panes]]
+id = "limits"
+title = "Plan Limits (Experimental)"
+placement = "tab"
+platforms = ["linux", "macos"]
+command = ["./.venv/bin/python", "plugin_entry.py", "limits", "--watch"]
+
+[[actions]]
+id = "doctor-windows"
+title = "Pet Party Doctor"
+platforms = ["windows"]
+command = ["./.venv/Scripts/python.exe", "plugin_entry.py", "doctor"]
+
+[[panes]]
+id = "setup-windows"
+title = "Pet Party Setup"
+placement = "tab"
+platforms = ["windows"]
+command = ["./.venv/Scripts/python.exe", "plugin_entry.py", "setup"]
+
+[[panes]]
+id = "pets-windows"
+title = "Pets"
+placement = "tab"
+platforms = ["windows"]
+command = ["./.venv/Scripts/python.exe", "plugin_entry.py", "pets"]
+
+[[panes]]
+id = "agent-log-windows"
+title = "Agent Log"
+placement = "tab"
+platforms = ["windows"]
+command = ["./.venv/Scripts/python.exe", "plugin_entry.py", "agent-log", "--watch"]
+
+[[panes]]
+id = "limits-windows"
+title = "Plan Limits (Experimental)"
+placement = "tab"
+platforms = ["windows"]
+command = ["./.venv/Scripts/python.exe", "plugin_entry.py", "limits", "--watch"]
