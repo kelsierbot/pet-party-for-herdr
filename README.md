@@ -42,13 +42,37 @@ add backups from the plans you already use.
 
 ### Screenshots
 
-| View | Planned capture |
-| --- | --- |
-| Animated demo | A short WebP of fictional agents changing state. |
-| Pets | The same sample workspace in half-block and Kitty graphics modes. |
-| Agent log and live tabs | A sample terminal with activity history and changing tab labels. |
-| Setup | The wizard review in a clean terminal. |
-| Plan limits | Fictional usage values with experimental status visible. |
+All captures show real Pet Party output inside Herdr TUI 0.9.5 with fictional workspaces, agents, and usage figures.
+
+#### Pets (Kitty graphics)
+
+Live pets for ten fictional agents across all five states (`working`, `needs you`, `done`, `idle`, and `error`), with live tab names in the top bar and the species legend below.
+
+![Pet Party pets view in Kitty graphics mode inside Herdr TUI showing ten fictional agents across five states.](assets/readme/pets-kitty.png)
+
+#### Pets (half-block ANSI)
+
+The same workspace rendered with `pet-party pets --half` for terminals without Kitty graphics, including SSH sessions and Windows Terminal.
+
+![Pet Party pets view in half-block ANSI mode inside Herdr TUI showing the same ten fictional agents.](assets/readme/pets-halfblock.png)
+
+#### Agent log, live tab names, and slots
+
+Recent agent activity across local and remote hosts alongside live tab label transitions, `pet-party doctor`, and configured model slots.
+
+![Pet Party agent log, live tab name dry run, doctor check, and model slot list in a split Herdr tab.](assets/readme/agent-log-live-tabs.png)
+
+#### Setup wizard
+
+A dry-run review in a clean terminal showing preflight checks, detected CLIs, feature options, and planned paths before any changes apply.
+
+![Pet Party setup wizard dry-run output in a clean terminal showing detected CLIs, features, and planned paths.](assets/readme/setup-wizard.png)
+
+#### Plan limits (experimental)
+
+Opt-in usage meters across four fictional providers, JSON collector output, and a compact split pets pane.
+
+![Pet Party experimental plan limits meters, JSON output, model slots, and compact pets pane in Herdr TUI.](assets/readme/plan-limits.png)
 
 ## Requirements
 
