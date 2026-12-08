@@ -15,7 +15,7 @@ from .paths import config_dir, exclusive, read_json, state_dir
 from .tabnames import Namer
 from .terminal import read_keys, terminal_mode
 
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 CREDIT = "Made by Starshade. An unofficial add-on for Herdr TUI. Herdr is a separate project by its contributors."
 DONATE = "https://ko-fi.com/F2F21E0DK0"
 SUPPORT = "A donation is never required, but appreciated for Pet Party's development."

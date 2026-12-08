@@ -1,6 +1,6 @@
 id = "pet-party.herdr"
 name = "Pet Party for Herdr"
-version = "0.1.0"
+version = "0.1.1"
 min_herdr_version = "0.9.5"
 description = "Animated pixel pets and agent tools for the Herdr terminal"
 platforms = ["linux", "macos", "windows"]

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1 · Pet Party for Herdr
+
+- Attach the standalone archives and installers that 0.1.0 did not publish.
+- Fix the Herdr compatibility checks on Windows and WSL.
+
 ## 0.1.0 · Pet Party for Herdr
 
 - Show animated pixel pets for local agents and selected saved machines.

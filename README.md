@@ -135,7 +135,7 @@ pet-party setup
 ```
 
 Add `~/.local/bin` to your shell's PATH if necessary. Use
-`sh pet-party-installer.sh v0.1.0` to pin this version. macOS archives lack a Developer ID signature. Your local security policy can
+`sh pet-party-installer.sh v0.1.1` to pin this version. macOS archives lack a Developer ID signature. Your local security policy can
 affect the first launch.
 
 ### Windows
@@ -167,7 +167,7 @@ unavailable. Start cron through your distribution's normal service tools.
 ### Python package from source
 
 ```sh
-pipx install 'git+https://github.com/kelsierbot/pet-party-for-herdr.git@v0.1.0'
+pipx install 'git+https://github.com/kelsierbot/pet-party-for-herdr.git@v0.1.1'
 pet-party setup
 ```
 
