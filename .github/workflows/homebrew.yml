@@ -1,8 +1,16 @@
 name: Update Homebrew tap
 
+# release.yml calls this after it publishes a release. A release made with
+# GITHUB_TOKEN does not start a `release` event workflow, so that trigger never fired.
 on:
-  release:
-    types: [published]
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+    secrets:
+      HOMEBREW_TAP_TOKEN:
+        required: false
   workflow_dispatch:
     inputs:
       tag:
@@ -20,10 +28,9 @@ concurrency:
 jobs:
   publish-homebrew-formula:
     runs-on: ubuntu-24.04
-    if: ${{ !github.event.release.prerelease && !github.event.release.draft }}
     env:
       HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
-      RELEASE_TAG: ${{ inputs.tag || github.event.release.tag_name }}
+      RELEASE_TAG: ${{ inputs.tag }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - name: Check tap token
@@ -33,7 +40,7 @@ jobs:
             echo "available=true" >> "$GITHUB_OUTPUT"
           else
             echo "available=false" >> "$GITHUB_OUTPUT"
-            echo "HOMEBREW_TAP_TOKEN secret is not set; the tap workflow handles scheduled updates."
+            echo "::warning::HOMEBREW_TAP_TOKEN secret is not set; the tap's scheduled workflow will bump the formula."
           fi
 
       - name: Checkout Homebrew tap

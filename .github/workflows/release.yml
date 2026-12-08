@@ -99,6 +99,16 @@ jobs:
           gh release create "$GITHUB_REF_NAME" dist/* --verify-tag
           --title "Pet Party for Herdr $GITHUB_REF_NAME" --notes-file release-notes.md
 
+  homebrew:
+    needs: publish
+    permissions:
+      contents: read
+    uses: ./.github/workflows/homebrew.yml
+    with:
+      tag: ${{ github.ref_name }}
+    secrets:
+      HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+
   installer-check:
     needs: publish
     strategy:

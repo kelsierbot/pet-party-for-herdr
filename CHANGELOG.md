@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Release: bump the Homebrew formula from the release workflow. A release made by the workflow token does not start other release workflows, so the tap stayed at 0.1.0.
+- Release: the Windows installer check stops programs left in its scratch folder and retries the delete, so a locked `herdr.exe` no longer fails it after the checks pass.
+
 ## 0.1.1 · Pet Party for Herdr
 
 - Attach the standalone archives and installers that 0.1.0 did not publish.
