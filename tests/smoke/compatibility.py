@@ -21,6 +21,7 @@ REQUIRED = {
     "pane.process_info", "agent.list", "agent.start", "agent.prompt", "agent.wait",
     "plugin.pane.open", "plugin.action.invoke",
 }
+WINDOWS = os.name == "nt"
 
 
 def wait_until(check, message, seconds=12):
@@ -70,11 +71,36 @@ def setup_environment(home, binary, command_dir):
         HERDR_BIN_PATH=str(binary), HERDR_DISABLE_SOUND="1",
         PYTHONPATH=os.pathsep.join((str(ROOT / "src"), str(ROOT))),
         PYTHONDONTWRITEBYTECODE="1", PYTHONUTF8="1", PET_PARTY_TEST_PYTHON=sys.executable,
+        PET_PARTY_TEST_BIN=str(command_dir),
     )
     profile["PATH"] = os.pathsep.join((str(command_dir), str(binary.parent), profile.get("PATH", os.defpath)))
     if os.name != "nt":
         profile.update(SHELL="/bin/bash", TMPDIR=str(home))
     return profile
+
+
+def expose_agent(h, pane_id):
+    """Herdr rebuilds the PATH of Windows panes from the registry, so add the fake agent."""
+    if not WINDOWS:
+        return
+    directory = h.env["PET_PARTY_TEST_BIN"].replace("'", "''")
+    h.mutate_text("pane", "run", pane_id,
+                  f"$env:PATH = '{directory};' + $env:PATH; 'PET_PARTY_' + 'PATH_READY'")
+    wait_until(lambda: "PET_PARTY_PATH_READY" in h.pane_read(pane_id),
+               "fake agent PATH was not set in the pane")
+
+
+@contextmanager
+def agent_tabs(h):
+    create = h.new_tab
+
+    def new_tab(*args, **kwargs):
+        record = create(*args, **kwargs)
+        expose_agent(h, record["pane_id"])
+        return record
+
+    with patch.object(h, "new_tab", new_tab):
+        yield
 
 
 @contextmanager
@@ -166,6 +192,7 @@ def check_panes(home, h):
 
 def check_agent(h, tab):
     name = "fixture-agent"
+    expose_agent(h, tab["pane_id"])
     h.start_agent(name, "pi", tab["pane_id"])
     path, owned = agent_watch.register(tab, "agent", name=name, watch=True)
     current = h.agents()
@@ -212,7 +239,8 @@ def main():
             stage = "fake agent and watcher"
             check_agent(herdr, tab)
             stage = "wizard smoke agent"
-            setup_wizard.smoke_agent(herdr, "pi", {"features": [], "manager": "none"})
+            with agent_tabs(herdr):
+                setup_wizard.smoke_agent(herdr, "pi", {"features": [], "manager": "none"})
             stage = "Herdr plugin"
             check_plugin(herdr)
             stage = "demo"
