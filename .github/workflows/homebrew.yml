@@ -45,7 +45,7 @@ jobs:
 
       - name: Checkout Homebrew tap
         if: steps.token.outputs.available == 'true'
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: kelsierbot/homebrew-tap
           token: ${{ secrets.HOMEBREW_TAP_TOKEN }}

@@ -20,7 +20,7 @@ jobs:
       wsl: ${{ steps.resolve.outputs.wsl }}
       latest: ${{ steps.resolve.outputs.latest }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: actions/setup-python@v5
@@ -44,7 +44,7 @@ jobs:
       HERDR_DISABLE_SOUND: '1'
       PYTHONUTF8: '1'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: actions/setup-python@v5
@@ -78,7 +78,7 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.versions.outputs.wsl) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: Ubuntu/WSL/.github/actions/wsl-install@c1984d32aea99733825250f86df5f9f6d7e284c3
@@ -113,7 +113,7 @@ jobs:
       issues: write
       pull-requests: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v4
         continue-on-error: true
         with:
