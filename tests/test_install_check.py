@@ -79,10 +79,10 @@ class InstallCheckCleanUp(unittest.TestCase):
             self.run_check(rmtree, run)
 
     def test_stops_programs_left_in_the_scratch_folder_on_windows(self):
-        run = Mock()
+        run, scratch = Mock(), Path("scratch")
         with patch.object(install_check.os, "name", "nt"), \
                 patch.object(install_check.subprocess, "run", run):
-            install_check.stop_processes_under(Path("scratch"))
+            install_check.stop_processes_under(scratch)
         args, kwargs = run.call_args
         self.assertEqual(args[0][0], "powershell")
         self.assertIn("Stop-Process -Force", args[0][-1])
