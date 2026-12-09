@@ -3,7 +3,7 @@
 ## Unreleased
 
 - One agent in each tab: `pet-party slot run` makes a new tab and starts the agent in that tab's shell pane. The tab closes with the agent's pane. The current tab does not change.
-- Colour-matched tabs: live tab names and new slot tabs start with a colour marker in the body colour of the agent's pet (🟠 Claude Code, 🟢 Codex, 🔵 Antigravity, 🟣 OpenCode). Herdr has no colour setting for one tab, so the marker is a colour emoji. Set `"tab_colours": false` to remove it.
+- Colour-matched tabs (off by default): with `"tab_colours": true`, live tab names and new slot tabs start with a colour marker in the body colour of the agent's pet (🟠 Claude Code, 🟢 Codex, 🔵 Antigravity, 🟣 OpenCode). Herdr has no colour setting for one tab, so the marker is a colour emoji.
 - The old split layout is an option: `pet-party slot run <slot> --pane <pane-id>`, the tab question in `pet-party setup`, or `"agent_layout": "split"`.
 
 ## 0.2.0 · Pet Party for Herdr

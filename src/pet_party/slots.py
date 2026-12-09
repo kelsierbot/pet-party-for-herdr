@@ -1,8 +1,9 @@
 """Create and launch user-selected model slots.
 
-A slot agent opens in its own tab: one agent in each tab. The tab label starts
-with the colour marker of the agent's pet. The old layout (split a pane to the
-right) stays as an option: `--pane`, or "agent_layout": "split" in the settings.
+A slot agent opens in its own tab: one agent in each tab. With "tab_colours":
+true in the settings, the tab label starts with the colour marker of the agent's
+pet. The old layout (split a pane to the right) stays as an option: `--pane`,
+or "agent_layout": "split" in the settings.
 """
 
 import re
@@ -70,7 +71,7 @@ def launch(herdr, settings, slot, base=None, cwd=None, prompt=None):
         # One agent in each tab. The agent starts in the shell pane of the new
         # tab, so the tab has no spare shell. Herdr closes the tab with its pane.
         mark = tab_mark(agent_species({"agent": entry["kind"], "name": slot}, saved))
-        label = f"{mark} {name}" if mark and settings.get("tab_colours", True) else name
+        label = f"{mark} {name}" if mark and settings.get("tab_colours", False) else name
         pane = herdr.new_tab(label, cwd=folder)
     watch = "agent-watcher" in settings.get("features", [])
     path, row = register(pane, "agent", name=name, watch=watch)

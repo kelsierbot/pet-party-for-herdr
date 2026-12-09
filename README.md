@@ -20,8 +20,8 @@ project by its contributors.
 
 When agents share a terminal workspace, their states can be hard to see.
 Pet Party gives each agent a pixel pet and keeps a short activity log. Live tab
-names show which agents are working, idle, done, or waiting for input. Each tab
-label starts with a marker in the colour of its agent's pet.
+names show which agents are working, idle, done, or waiting for input. An
+optional marker gives each tab label the colour of its agent's pet.
 
 The setup wizard lets you choose features and save model slots for recurring
 tasks. Use a slot to open an agent in its own tab: one agent in each tab. Add a
@@ -34,7 +34,7 @@ add backups from the plans you already use.
 | --- | --- |
 | Pets | Animates local agents and agents on saved machines that you select. |
 | Agent log | Keeps recent start, state, and stop observations. |
-| Live tab names | Updates labels with a colour marker, agent names, and state icons. Keeps manual labels until their agent set changes. |
+| Live tab names | Updates labels with agent names and state icons, and an optional colour marker. Keeps manual labels until their agent set changes. |
 | Model slots and rules | Stores a preferred model and backups for each task. Starts each slot agent in its own tab. |
 | Agent watcher | Closes a tracked agent's pane, and with it the agent's tab, after the agent reports completion. Leaves input requests open. |
 | Machine watch | Checks selected saved SSH machines each minute. Disables after three failed checks and re-enables machines that it disabled. |
@@ -241,8 +241,10 @@ close a pane.
 pane. The tab has no spare shell. Your current tab does not change. When the
 watcher closes the agent's pane, Herdr closes the tab.
 
-Each tab label starts with a colour marker. The marker has the body colour of
-the agent's pet, so a tab, its pet, and its agent log line match:
+Colour markers are off by default. Set `"tab_colours": true` in
+`settings.json` and restart the service. Each tab label then starts with a
+marker in the body colour of the agent's pet, so a tab, its pet, and its agent
+log line match:
 
 | Marker | Pet colour | Agent kind |
 | --- | --- | --- |
@@ -260,8 +262,6 @@ A tab that holds agents of two colours gets both markers.
   The agent opens to the right of that pane.
 - To make the split the default, answer no to the tab question in
   `pet-party setup`, or set `"agent_layout": "split"` in `settings.json`.
-- To remove the markers, set `"tab_colours": false` in `settings.json` and
-  restart the service.
 
 ### Experimental features
 

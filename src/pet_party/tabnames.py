@@ -1,8 +1,9 @@
 """Set live tab labels from local agent state. Keep manual labels pinned.
 
-A tab label starts with one colour marker for each agent colour in the tab.
-The marker has the body colour of the agent's pet (pets.RAMP_MARK). Herdr has
-no colour setting for one tab, so the marker is a colour emoji.
+Optional ("tab_colours": true): a tab label starts with one colour marker for
+each agent colour in the tab. The marker has the body colour of the agent's pet
+(pets.RAMP_MARK). Herdr has no colour setting for one tab, so the marker is a
+colour emoji.
 """
 
 from .fleet import agent_species
@@ -84,7 +85,7 @@ def plain(base, agents, frame, main):
 
 
 class Namer:
-    def __init__(self, herdr, dry=False, path=None, colour=True):
+    def __init__(self, herdr, dry=False, path=None, colour=False):
         self.h = herdr
         self.dry = dry
         self.colour = colour

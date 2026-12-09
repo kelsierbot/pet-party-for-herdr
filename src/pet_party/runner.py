@@ -66,7 +66,7 @@ def _loop(herdr, settings, once):
     log = service_logger()
     activity = AgentLog() if "agent-log" in features else None
     fleet = Fleet(herdr, settings.get("machines", [])) if activity and not once else None
-    tab_names = (Namer(herdr, colour=settings.get("tab_colours", True))
+    tab_names = (Namer(herdr, colour=settings.get("tab_colours", False))
                  if "tab-names" in features else None)
     machine_ids = settings.get("machines", [])
     deadlines = {}

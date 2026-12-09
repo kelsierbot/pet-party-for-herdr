@@ -177,7 +177,6 @@ def survey(herdr, old, dry_run, defaults, service_mode):
                           FEATURES, old.get("features", CORE), defaults)
     layout = old.get("agent_layout", "tab")
     if "slots" in features:
-        print("A slot agent opens in its own tab. The tab label gets the colour of the agent's pet.")
         layout = "tab" if yes("Open each slot agent in its own tab. Answer no to split the current pane",
                               layout != "split", defaults) else "split"
     collector = None

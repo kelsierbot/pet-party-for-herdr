@@ -152,7 +152,7 @@ def execute(args):
                     return limits.render(readings(), route, styled)
                 monitor(page, args.watch, 60)
     elif cmd == "tab-names":
-        for _, old, new in Namer(herdr, dry=True, colour=settings.get("tab_colours", True)).step(0):
+        for _, old, new in Namer(herdr, dry=True, colour=settings.get("tab_colours", False)).step(0):
             print(f"{display_text(old)} → {display_text(new)}")
     elif cmd == "ranking":
         with exclusive(state_dir() / "setup.lock") as locked:

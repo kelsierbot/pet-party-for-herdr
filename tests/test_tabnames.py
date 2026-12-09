@@ -113,7 +113,7 @@ class Step(unittest.TestCase):
                 {"tab_id": "w1:t4", "workspace_id": "w1", "number": 4, "label": "sample-status"}]
         h = FakeHerdr(tabs, [ag("main", "idle", tab="w1:t1"),
                              ag("sample-review", "done", pane="w1:p9", tab="w1:t4")])
-        n = tn.Namer(h, path=self.path)
+        n = tn.Namer(h, path=self.path, colour=True)
         n.save = lambda: None
         n.step(0)
         self.assertEqual(dict(h.renames), {"w1:t1": CORAL + " 1 ◦", "w1:t4": CORAL + " ✓ sample-review"})
@@ -122,7 +122,7 @@ class Step(unittest.TestCase):
         tabs = [{"tab_id": "w1:t1", "workspace_id": "w1", "number": 1, "label": "1"},
                 {"tab_id": "w1:t4", "workspace_id": "w1", "number": 4, "label": "sample-status"}]
         h = FakeHerdr(tabs, [ag("sample-review", "done", pane="w1:p9", tab="w1:t4")])
-        n = tn.Namer(h, path=self.path, colour=False)
+        n = tn.Namer(h, path=self.path)          # the default: no colour marker
         n.save = lambda: None
         n.step(0)
         self.assertEqual(dict(h.renames), {"w1:t4": "✓ sample-review"})
@@ -132,7 +132,7 @@ class Step(unittest.TestCase):
                 {"tab_id": "w1:t5", "workspace_id": "w1", "number": 5, "label": GREEN + " code@1a2b3c4d"}]
         agents = []
         h = FakeHerdr(tabs, agents)
-        n = tn.Namer(h, path=self.path)
+        n = tn.Namer(h, path=self.path, colour=True)
         n.save = lambda: None
         n.step(0)                                   # the agent has not started yet
         self.assertEqual(tabs[1]["label"], GREEN + " code@1a2b3c4d")
@@ -145,7 +145,7 @@ class Step(unittest.TestCase):
                 {"tab_id": "w1:t4", "workspace_id": "w1", "number": 4, "label": "job"}]
         agents = [ag("a", "done", pane="w1:p5", tab="w1:t4")]
         h = FakeHerdr(tabs, agents)
-        n = tn.Namer(h, path=self.path)
+        n = tn.Namer(h, path=self.path, colour=True)
         n.save = lambda: None
         n.step(0)
         tabs[1]["label"] = "my notes"               # the owner renames it
@@ -189,16 +189,15 @@ class Launch(unittest.TestCase):
         write_json(config_dir() / "slots.json", {"slots": {
             "code": {"kind": "codex", "model": "", "args": []}}})
 
-    def test_default_is_a_new_tab_with_the_pet_colour_and_no_split(self):
+    def test_default_is_a_new_tab_and_no_split(self):
         h = LaunchHerdr()
         name = slots.launch(h, {"features": ["slots"]}, "code")
-        self.assertEqual(h.calls, [("new_tab", GREEN + " " + name, None),
-                                   ("start_agent", "codex", "w1:p7")])
+        self.assertEqual(h.calls, [("new_tab", name, None), ("start_agent", "codex", "w1:p7")])
 
-    def test_colour_off_gives_a_plain_tab_label(self):
+    def test_colour_on_gives_the_tab_the_pet_colour(self):
         h = LaunchHerdr()
-        name = slots.launch(h, {"features": ["slots"], "tab_colours": False}, "code")
-        self.assertEqual(h.calls[0], ("new_tab", name, None))
+        name = slots.launch(h, {"features": ["slots"], "tab_colours": True}, "code")
+        self.assertEqual(h.calls[0], ("new_tab", GREEN + " " + name, None))
 
     def test_pane_option_and_split_setting_keep_the_old_layout(self):
         h = LaunchHerdr()
