@@ -19,6 +19,10 @@ Build the plugin interpreter with `python plugin_entry.py build`. Then run
 `python -m tests.smoke.compatibility --herdr /path/to/herdr`. The test owns its
 server, session, plugin registry, and fake agent. It uses no plan quota.
 
+Check tool update changes with `pet-party tool-updates run --dry-run`. It stops
+no process and runs no update. Use fake executables in a temporary folder for
+tests, as `tests/test_tool_updates.py` does.
+
 Test changes to the wizard on the applicable OS. Inspect service definitions
 with a dry run. Use a disposable user account for native service registration.
 Keep screenshots fictional and clear metadata before committing them.

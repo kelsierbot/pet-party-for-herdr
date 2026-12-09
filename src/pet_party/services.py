@@ -89,10 +89,10 @@ def cron_command(argv):
     return shlex.join(argv).replace("%", "\\%")
 
 
-def cron_update(old, line):
+def cron_update(old, line, begin=CRON_START, finish=CRON_END):
     lines = old.splitlines(keepends=True)
-    start = [i for i, row in enumerate(lines) if row.rstrip(b"\r\n") == CRON_START]
-    end = [i for i, row in enumerate(lines) if row.rstrip(b"\r\n") == CRON_END]
+    start = [i for i, row in enumerate(lines) if row.rstrip(b"\r\n") == begin]
+    end = [i for i, row in enumerate(lines) if row.rstrip(b"\r\n") == finish]
     if start or end:
         if len(start) != 1 or len(end) != 1 or end[0] < start[0]:
             raise ServiceError("The managed cron block needs manual repair.")
@@ -102,7 +102,7 @@ def cron_update(old, line):
         return preserved
     if preserved and not preserved.endswith(b"\n"):
         preserved += b"\n"
-    return preserved + b"\n".join([CRON_START, line.encode(), CRON_END, b""])
+    return preserved + b"\n".join([begin, line.encode(), finish, b""])
 
 
 def current_cron():

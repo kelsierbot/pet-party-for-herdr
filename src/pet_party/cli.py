@@ -9,7 +9,17 @@ import time
 import webbrowser
 from pathlib import Path
 
-from . import agent_log, limits, pane, ranking, routing, runner, setup_wizard, slots
+from . import (
+    agent_log,
+    limits,
+    pane,
+    ranking,
+    routing,
+    runner,
+    setup_wizard,
+    slots,
+    tool_updates,
+)
 from .herdr import display_text
 from .paths import config_dir, exclusive, read_json, state_dir
 from .tabnames import Namer
@@ -66,6 +76,21 @@ def parser():
                        help="plan re-runs from the saved route without reading limits")
     route.add_argument("--config-dir", type=Path, help=argparse.SUPPRESS)
     route.add_argument("--state-dir", type=Path, help=argparse.SUPPRESS)
+    updates = commands.add_parser(
+        "tool-updates", help="keep your AI command-line tools up to date (opt-in)",
+        description="Run the official update command of each AI command-line tool that is installed: "
+                    "Claude Code, Codex, Antigravity CLI and OpenCode. A tool that updates itself is left "
+                    "alone. A tool with a working agent in Herdr is skipped. Idle sessions of a tool get "
+                    "TERM before its update, never KILL. Herdr is never updated. Turn the daily schedule "
+                    "on in pet-party setup.")
+    update = updates.add_subparsers(dest="operation", required=True)
+    update.add_parser("status", help="show the schedule, the tools found and their update commands")
+    update_run = update.add_parser("run", help="update the tools now")
+    update_run.add_argument("--dry-run", action="store_true",
+                            help="print the plan; stop no process and run no update")
+    update_run.add_argument("--config-dir", type=Path, help=argparse.SUPPRESS)
+    update_run.add_argument("--state-dir", type=Path, help=argparse.SUPPRESS)
+    update.add_parser("off", help="remove the daily schedule")
     slot = commands.add_parser("slot", help="list or start configured model slots")
     sub = slot.add_subparsers(dest="operation", required=True)
     sub.add_parser("list")
@@ -113,10 +138,10 @@ def execute(args):
         print()
         print(agent_log.render(demo=True))
         return 0
-    if cmd in {"service", "route"}:
-        if args.config_dir:
+    if cmd in {"service", "route", "tool-updates"}:
+        if getattr(args, "config_dir", None):
             os.environ["PET_PARTY_CONFIG_DIR"] = str(args.config_dir)
-        if args.state_dir:
+        if getattr(args, "state_dir", None):
             os.environ["PET_PARTY_STATE_DIR"] = str(args.state_dir)
     settings = read_json(setup_wizard.settings_path(), {})
     herdr = setup_wizard.gui_herdr(
@@ -177,6 +202,17 @@ def execute(args):
                 print(routing.render(state, style=sys.stdout.isatty()))
             for stamp, method, ok in rows:
                 print(f"Re-run {routing.when(stamp)}: {method}" + ("" if ok else " (failed)"))
+    elif cmd == "tool-updates":
+        if args.operation == "status":
+            print(tool_updates.status(settings))
+        elif args.operation == "off":
+            print("Daily tool updates are off. The schedule is removed." if setup_wizard.tool_updates_off()
+                  else "Daily tool updates were not on.")
+        else:
+            with exclusive(state_dir() / "tool-updates.lock") as locked:
+                if not locked:
+                    raise RuntimeError("Another tool update is running.")
+                return 0 if tool_updates.run(herdr, settings, args.dry_run) else 1
     elif cmd == "slot":
         if args.operation == "list":
             items = read_json(config_dir() / "slots.json", {}).get("slots", {})
