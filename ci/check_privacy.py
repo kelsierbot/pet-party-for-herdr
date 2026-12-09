@@ -44,6 +44,28 @@ APPROVED_GIT_IDENTITY = re.compile(
     + rb")@users\.noreply\.github\.com> \d+ [+-]\d{4}"
 )
 
+# GitHub writes the account noreply address into the test merge commits it makes
+# for pull requests (refs/pull/N/merge). Allow it only there.
+OWNER_ID = b"263451917"
+GITHUB_MERGE_AUTHOR = re.compile(
+    rb"author (" + OWNER + rb") <" + OWNER_ID + rb"\+(" + OWNER
+    + rb")@users\.noreply\.github\.com> \d+ [+-]\d{4}"
+)
+GITHUB_COMMITTER = re.compile(rb"committer GitHub <noreply@github\.com> \d+ [+-]\d{4}")
+
+
+def header_approvals(headers):
+    """Return the approved spans for each header line of a commit or tag."""
+    lines = headers.splitlines()
+    by_github = any(GITHUB_COMMITTER.fullmatch(line) for line in lines)
+    approvals = []
+    for line in lines:
+        identity = APPROVED_GIT_IDENTITY.fullmatch(line)
+        if not identity and by_github:
+            identity = GITHUB_MERGE_AUTHOR.fullmatch(line)
+        approvals.append((line, (identity.span(1), identity.span(2)) if identity else ()))
+    return approvals
+
 
 def git(*args):
     return subprocess.check_output(["git", *args])
@@ -123,9 +145,7 @@ def check_history(personal):
             matches += check_content(git("cat-file", kind, object_id), label, personal)
         else:
             headers, _, message = git("cat-file", kind, object_id).partition(b"\n\n")
-            for header in headers.splitlines():
-                identity = APPROVED_GIT_IDENTITY.fullmatch(header)
-                approved = (identity.span(1), identity.span(2)) if identity else ()
+            for header, approved in header_approvals(headers):
                 matches += check(header, label, personal, approved=approved)
             matches += check(message, label, personal)
     return matches

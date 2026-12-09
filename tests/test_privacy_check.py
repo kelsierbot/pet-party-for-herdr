@@ -37,5 +37,39 @@ class GitIdentity(unittest.TestCase):
         self.assertGreater(header_hits(b"tagger " + AUTHOR + b" <" + NOREPLY + b"> 1 +0000 " + AUTHOR), 0)
 
 
+OWNER = b"kelsier" b"bot"
+GITHUB_NOREPLY = b"263451917+" + OWNER + b"@users.noreply.github.com"
+GITHUB_COMMITTER = b"committer GitHub <noreply@github.com> 1796831443 +0000"
+
+
+def headers_hits(*lines):
+    personal = check_privacy.personal_pattern(None, [])
+    hits = 0
+    with contextlib.redirect_stdout(io.StringIO()):
+        for line, approved in check_privacy.header_approvals(b"\n".join(lines)):
+            hits += check_privacy.check(line, "test", personal, approved=approved)
+    return hits
+
+
+class GitHubMergeCommits(unittest.TestCase):
+    def author(self, email):
+        return b"author " + OWNER + b" <" + email + b"> 1796831443 +0000"
+
+    def test_account_noreply_is_allowed_on_github_test_merges(self):
+        self.assertEqual(headers_hits(b"tree 0", self.author(GITHUB_NOREPLY), GITHUB_COMMITTER), 0)
+
+    def test_private_address_on_github_test_merges_is_a_hit(self):
+        self.assertGreater(headers_hits(self.author(OWNER + b"@example.com"), GITHUB_COMMITTER), 0)
+
+    def test_account_noreply_without_github_committer_is_a_hit(self):
+        other = b"committer " + OWNER + b" <" + GITHUB_NOREPLY + b"> 1796831443 +0000"
+        self.assertGreater(headers_hits(self.author(GITHUB_NOREPLY), other), 0)
+        self.assertGreater(headers_hits(self.author(GITHUB_NOREPLY)), 0)
+
+    def test_account_noreply_on_a_tag_is_a_hit(self):
+        tagger = b"tagger " + OWNER + b" <" + GITHUB_NOREPLY + b"> 1 +0000"
+        self.assertGreater(headers_hits(tagger, GITHUB_COMMITTER), 0)
+
+
 if __name__ == "__main__":
     unittest.main()
