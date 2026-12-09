@@ -183,16 +183,18 @@ def version(executable):
 def processes(names):
     """Return {pid: command} for this user's processes with one of these names.
 
-    This process and its parents are never in the result.
+    This process and its parents are never in the result. An ended process that
+    waits for its parent (a zombie) holds no program file, so it is left out.
     """
-    listing = subprocess.run(["ps", "-U", str(os.getuid()), "-o", "pid=", "-o", "ppid=", "-o", "comm="],
+    listing = subprocess.run(["ps", "-U", str(os.getuid()), "-o", "pid=", "-o", "ppid=", "-o", "stat=",
+                              "-o", "comm="],
                              stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                              timeout=15, check=True).stdout.decode("utf-8", errors="replace")
     rows = {}
     for line in listing.splitlines():
-        fields = line.split(None, 2)
-        if len(fields) == 3 and fields[0].isdigit() and fields[1].isdigit():
-            rows[int(fields[0])] = (int(fields[1]), fields[2].strip())
+        fields = line.split(None, 3)
+        if len(fields) == 4 and fields[0].isdigit() and fields[1].isdigit():
+            rows[int(fields[0])] = (int(fields[1]), "" if fields[2].startswith("Z") else fields[3].strip())
     family, pid = set(), os.getpid()
     while pid in rows and pid not in family:
         family.add(pid)

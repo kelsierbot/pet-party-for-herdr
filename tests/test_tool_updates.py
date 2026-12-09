@@ -5,6 +5,7 @@ import plistlib
 import signal
 import subprocess
 import sys
+import time
 import unittest
 from pathlib import Path
 from subprocess import CompletedProcess
@@ -196,6 +197,22 @@ class Checks(HomeTest):
         with patch.dict(tool_updates.TOOLS, {"codex": tool_updates.Tool("Fixture", "", (), (name,))}):
             self.assertTrue(tool_updates.stop_idle(fixture, found, self.log, dry_run=False))
         self.assertEqual(child.wait(timeout=5), -signal.SIGTERM)
+
+    def test_ended_process_that_waits_for_its_parent_is_not_listed(self):
+        name = "ppfix" + uuid4().hex[:8]
+        link = self.home / name
+        link.symlink_to(sys.executable)
+        child = subprocess.Popen([str(link), "-c", "import time; time.sleep(60)"])
+        self.addCleanup(child.wait)
+        if child.pid not in tool_updates.processes((name,)):
+            child.terminate()
+            self.skipTest("this Python starts under another process name")
+        os.kill(child.pid, signal.SIGTERM)
+        # The child is not collected here, so it stays as a zombie until the cleanup.
+        deadline = time.monotonic() + 5
+        while tool_updates.processes((name,)) and time.monotonic() < deadline:
+            time.sleep(0.1)
+        self.assertEqual(tool_updates.processes((name,)), {})
 
 
 @unittest.skipIf(os.name == "nt", "the part is off on Windows")
