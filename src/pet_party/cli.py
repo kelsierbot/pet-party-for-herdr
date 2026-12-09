@@ -96,7 +96,7 @@ def parser():
     sub.add_parser("list")
     launch = sub.add_parser("run")
     launch.add_argument("slot")
-    launch.add_argument("--pane", help="split this pane to the right")
+    launch.add_argument("--pane", help="split this pane to the right (the default is a new tab)")
     launch.add_argument("--cwd")
     launch.add_argument("--prompt", help="send your task with the generated rules")
     launch.add_argument("--exact", action="store_true", help="start this slot even if its plan limit is full")
@@ -177,7 +177,7 @@ def execute(args):
                     return limits.render(readings(), route, styled)
                 monitor(page, args.watch, 60)
     elif cmd == "tab-names":
-        for _, old, new in Namer(herdr, dry=True).step(0):
+        for _, old, new in Namer(herdr, dry=True, colour=settings.get("tab_colours", False)).step(0):
             print(f"{display_text(old)} → {display_text(new)}")
     elif cmd == "ranking":
         with exclusive(state_dir() / "setup.lock") as locked:

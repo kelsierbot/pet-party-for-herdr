@@ -175,6 +175,10 @@ def survey(herdr, old, dry_run, defaults, service_mode):
     print("Limits may query provider CLIs. Weekly ranking downloads a public benchmark.")
     features = selections("Select features. Experimental features are off by default.",
                           FEATURES, old.get("features", CORE), defaults)
+    layout = old.get("agent_layout", "tab")
+    if "slots" in features:
+        layout = "tab" if yes("Open each slot agent in its own tab. Answer no to split the current pane",
+                              layout != "split", defaults) else "split"
     collector = None
     if "limits" in features and selected:
         requested = selections("Select an optional limits collector. Use none for this machine.",
@@ -201,7 +205,7 @@ def survey(herdr, old, dry_run, defaults, service_mode):
     setting = {
         **old, "schema": 1, "features": features, "plans": names, "machines": selected,
         "limits_collector": collector, "scarce": list(scarce) if scarce else None,
-        "scarce_jobs": allowed, "models": models,
+        "scarce_jobs": allowed, "models": models, "agent_layout": layout,
         "ranking_apply": apply_ranking, "keep_displays": displays, "workspace": workspace,
         "manager": mode, "service_argv": arguments,
         "tool_updates": updates, "tool_updates_at": update_time,
@@ -403,6 +407,8 @@ def setup(herdr, dry_run=False, defaults=False, service_mode=None):
         print(f"  Slots: {config_dir() / 'slots.json'} ({len(entries)} proposed entries)")
     if "slots" in settings["features"]:
         print(f"  Rules: {config_dir() / 'rules.txt'}")
+        print("  Slot agents: " + ("split the current pane" if settings.get("agent_layout") == "split"
+                                 else "one agent in each tab"))
     print(f"  Previous settings: {config_dir() / 'backup'}")
     print(f"  State and background logs: {state_dir()}")
     if not getattr(sys, "frozen", False):

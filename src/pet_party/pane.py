@@ -10,7 +10,7 @@ import time
 import zlib
 
 from . import minis
-from .fleet import KIND_SP, Fleet, model_species, variant
+from .fleet import Fleet, agent_species
 from .halfblock import CARD_C, MARK, WORD, ansi, card_cells
 from .herdr import HerdrError, display_text
 from .paths import config_dir, read_json
@@ -134,10 +134,7 @@ class Poller(threading.Thread):
                     since = now
                 seen[key] = (status, since)
                 kind, name = entry.get("agent"), entry.get("name")
-                model = self.slots.get(name, {}).get("model")
-                if not model:
-                    model = self.slots.get((name or "").split("@", 1)[0], {}).get("model")
-                sp = variant(model_species(model) or KIND_SP.get(kind, "opus"), kind)
+                sp = agent_species(entry, self.slots)
                 state = STATUS.get(status, "error" if now - since > UNKNOWN_ERR else "idle")
                 agents.append(dict(pid=key, sp=sp, state=state,
                                    job=display_text(name or kind or "agent", 42),

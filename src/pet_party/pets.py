@@ -61,6 +61,15 @@ GREEN = ("s0", "s1", "s2")
 BLUE = ("b0", "b1", "b2")
 VIOLET = ("o0", "o1", "o2")
 
+# One tab marker for each brand ramp. Herdr draws every tab in the theme
+# colours, so a colour emoji is the only mark that gives a tab the pet's colour.
+RAMP_MARK = {CORAL: "\U0001F7E0", GREEN: "\U0001F7E2", BLUE: "\U0001F535", VIOLET: "\U0001F7E3"}
+
+
+def tab_mark(sp):
+    """The tab marker in the body colour of this pet. Unknown pet: no marker."""
+    return RAMP_MARK.get(tuple(SPECIES.get(sp, {}).get("ramp", ())), "")
+
 SPECIES = {
     "fable": species("Fable", "Quillowl", CORAL, """
         ............
