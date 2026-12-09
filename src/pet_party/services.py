@@ -114,11 +114,15 @@ def current_cron():
     require(result, "Read crontab")
 
 
-def task_xml(argv):
-    command, args = escape(argv[0]), escape(subprocess.list2cmdline(argv[1:]))
+def task_user():
     account = os.environ.get("USERNAME") or getpass.getuser()
     domain = os.environ.get("USERDOMAIN")
-    user = escape(f"{domain}\\{account}" if domain else account)
+    return escape(f"{domain}\\{account}" if domain else account)
+
+
+def task_xml(argv):
+    command, args = escape(argv[0]), escape(subprocess.list2cmdline(argv[1:]))
+    user = task_user()
     return f'''<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo><Description>Managed by Pet Party for Herdr</Description></RegistrationInfo>

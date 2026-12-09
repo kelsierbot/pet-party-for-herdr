@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 · Pet Party for Herdr
+
+- Limit-aware routing (experimental): when a slot's plan limit is full, Pet Party uses the next backup and records the skipped slot as `preferred` with the reason and reset time. Any slot counts, first or backup, and any limit window.
+- One-shot re-runs at each reset time + 5 minutes bring the preferred model back the same day: systemd user timers on Linux, LaunchAgents on macOS, self-deleting Task Scheduler tasks on Windows, and a service check for cron or manual mode.
+- `pet-party slot list`, `pet-party route`, and the plan limits view show the preferred model dimmed and struck through, with "limit full, back <time>" and "in use now: <model>". `pet-party slot run` follows the route; `--exact` starts the named slot anyway.
+- Plan limit readers keep reset times from Codex, Claude Code status-line JSON, and OpenCode when the provider sends them.
 
 - Release: bump the Homebrew formula from the release workflow. A release made by the workflow token does not start other release workflows, so the tap stayed at 0.1.0.
 - Release: the Windows installer check stops programs left in its scratch folder and retries the delete, so a locked `herdr.exe` no longer fails it after the checks pass.

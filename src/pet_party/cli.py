@@ -9,13 +9,13 @@ import time
 import webbrowser
 from pathlib import Path
 
-from . import agent_log, limits, pane, ranking, runner, setup_wizard, slots
+from . import agent_log, limits, pane, ranking, routing, runner, setup_wizard, slots
 from .herdr import display_text
 from .paths import config_dir, exclusive, read_json, state_dir
 from .tabnames import Namer
 from .terminal import read_keys, terminal_mode
 
-VERSION = "0.1.1"
+VERSION = "0.2.0"
 CREDIT = "Made by Starshade. An unofficial add-on for Herdr TUI. Herdr is a separate project by its contributors."
 DONATE = "https://ko-fi.com/F2F21E0DK0"
 SUPPORT = "A donation is never required, but appreciated for Pet Party's development."
@@ -59,6 +59,13 @@ def parser():
     name_tabs.add_argument("--dry-run", action="store_true", required=True)
     rank = commands.add_parser("ranking", help="fetch a model ranking proposal (experimental)")
     rank.add_argument("--apply", action="store_true")
+    route = commands.add_parser("route", help="skip slots whose plan limit is full (experimental)")
+    route.add_argument("--json", action="store_true")
+    route.add_argument("--no-schedule", action="store_true", help="do not plan re-runs at reset times")
+    route.add_argument("--schedule-only", action="store_true",
+                       help="plan re-runs from the saved route without reading limits")
+    route.add_argument("--config-dir", type=Path, help=argparse.SUPPRESS)
+    route.add_argument("--state-dir", type=Path, help=argparse.SUPPRESS)
     slot = commands.add_parser("slot", help="list or start configured model slots")
     sub = slot.add_subparsers(dest="operation", required=True)
     sub.add_parser("list")
@@ -67,6 +74,7 @@ def parser():
     launch.add_argument("--pane", help="split this pane to the right")
     launch.add_argument("--cwd")
     launch.add_argument("--prompt", help="send your task with the generated rules")
+    launch.add_argument("--exact", action="store_true", help="start this slot even if its plan limit is full")
     return cli
 
 
@@ -80,7 +88,7 @@ def monitor(render, watch, interval):
             while True:
                 columns, rows = shutil.get_terminal_size((80, 24))
                 page = render().splitlines()[:max(0, rows - 2)]
-                lines = "\n".join(line[:columns] for line in page)
+                lines = "\n".join(line[:columns] + ("\x1b[0m" if "\x1b" in line else "") for line in page)
                 print(f"\x1b[H\x1b[2J{lines}\n\nq to close", flush=True)
                 end = time.monotonic() + interval
                 while time.monotonic() < end:
@@ -105,7 +113,7 @@ def execute(args):
         print()
         print(agent_log.render(demo=True))
         return 0
-    if cmd == "service":
+    if cmd in {"service", "route"}:
         if args.config_dir:
             os.environ["PET_PARTY_CONFIG_DIR"] = str(args.config_dir)
         if args.state_dir:
@@ -136,7 +144,13 @@ def execute(args):
             if args.json:
                 print(json.dumps(readings()))
             else:
-                monitor(lambda: limits.render(readings()), args.watch, 60)
+                styled = sys.stdout.isatty()
+                def page():
+                    if args.demo:
+                        return limits.render(readings(), limits.demo_route(), styled)
+                    route = routing.load() if "slots" in settings.get("features", []) else None
+                    return limits.render(readings(), route, styled)
+                monitor(page, args.watch, 60)
     elif cmd == "tab-names":
         for _, old, new in Namer(herdr, dry=True).step(0):
             print(f"{display_text(old)} → {display_text(new)}")
@@ -146,14 +160,44 @@ def execute(args):
                 raise RuntimeError("Another setup or ranking operation is running.")
             changed = ranking.run(settings, apply=args.apply)
         print(("Updated" if args.apply else "Proposed") + " slots: " + (", ".join(changed) or "none"))
+    elif cmd == "route":
+        if args.schedule_only:
+            from . import reruns
+            state = read_json(routing.route_path(), {}) or {}
+            rows = reruns.schedule(settings.get("manager", "none"), routing.route_argv(settings),
+                                   state.get("reruns", []))
+        else:
+            state, rows = routing.refresh(settings, herdr,
+                                          schedule=not args.no_schedule)
+            state = routing.load() or state
+        if args.json:
+            print(json.dumps(state))
+        else:
+            if not args.schedule_only:
+                print(routing.render(state, style=sys.stdout.isatty()))
+            for stamp, method, ok in rows:
+                print(f"Re-run {routing.when(stamp)}: {method}" + ("" if ok else " (failed)"))
     elif cmd == "slot":
         if args.operation == "list":
             items = read_json(config_dir() / "slots.json", {}).get("slots", {})
+            state = routing.load()
+            styled = sys.stdout.isatty()
             for name, row in items.items():
                 fields = (name, row.get("kind", "unknown"), row.get("model") or "default")
-                print("  ".join(display_text(field) for field in fields))
+                text = "  ".join(display_text(field) for field in fields)
+                target, skip = routing.resolve(name, state)
+                if skip:
+                    use = items.get(target, {}).get("model") or "default"
+                    back = routing.when(skip.get("back_at")) if skip.get("back_at") else "after its reset"
+                    text = (f"{routing.DIM}{text}{routing.CLEAR}" if styled else f"{text}  [skipped]")
+                    text += f"  limit full, back {back}  in use now: {display_text(use)}"
+                print(text)
         else:
-            print(slots.launch(herdr, settings, args.slot, args.pane, args.cwd, args.prompt))
+            target, skip = (args.slot, None) if args.exact else routing.resolve(args.slot)
+            if skip:
+                back = routing.when(skip.get("back_at")) if skip.get("back_at") else "after its reset"
+                print(f"{args.slot}: {skip['reason']}, back {back}. In use now: {target}.", file=sys.stderr)
+            print(slots.launch(herdr, settings, target, args.pane, args.cwd, args.prompt))
     return 0
 
 

@@ -38,6 +38,7 @@ add backups from the plans you already use.
 | Agent watcher | Closes a tracked pane after the agent reports completion. Leaves input requests open. |
 | Machine watch | Checks selected saved SSH machines each minute. Disables after three failed checks and re-enables machines that it disabled. |
 | Plan limits · experimental | Shows usage meters from selected providers when data is available. Off by default. |
+| Limit-aware routing · experimental | Skips a slot whose plan limit is full and uses the next backup. Keeps the preferred model on record, dimmed, with "limit full, back 14:05" and "in use now". Plans a one-shot re-run at each reset time + 5 minutes, so the preferred model comes back the same day. Needs model slots and plan limits. |
 | Weekly ranking · experimental | Compares selected coding models with a public benchmark. Suggests a slot order by default. Off until enabled. |
 
 ### Screenshots
@@ -73,6 +74,12 @@ Automatic SSH health tracking across saved hosts: `studio-tower`, `render-mac`, 
 A dry-run review inside Herdr TUI showing preflight checks, detected CLIs, saved machines from the left sidebar, feature options, and planned paths before any changes apply.
 
 ![Pet Party setup wizard dry-run output inside Herdr TUI showing detected CLIs, saved machines, features, and planned paths.](assets/readme/setup-wizard.png)
+
+#### Limit-aware routing (experimental)
+
+`pet-party limits --demo` in a terminal: the Claude Code 5-hour window is full, so the `plan` job keeps `big-model` as the preferred model (dimmed and struck through) and uses its backup until the reset.
+
+![Pet Party plan limits demo with a ROUTE section. The preferred model is dimmed and struck through, with limit full, back time, and the model in use now.](assets/readme/limit-routing.png)
 
 #### Plan limits (experimental)
 
@@ -135,7 +142,7 @@ pet-party setup
 ```
 
 Add `~/.local/bin` to your shell's PATH if necessary. Use
-`sh pet-party-installer.sh v0.1.1` to pin this version. macOS archives lack a Developer ID signature. Your local security policy can
+`sh pet-party-installer.sh v0.2.0` to pin this version. macOS archives lack a Developer ID signature. Your local security policy can
 affect the first launch.
 
 ### Windows
@@ -167,7 +174,7 @@ unavailable. Start cron through your distribution's normal service tools.
 ### Python package from source
 
 ```sh
-pipx install 'git+https://github.com/kelsierbot/pet-party-for-herdr.git@v0.1.1'
+pipx install 'git+https://github.com/kelsierbot/pet-party-for-herdr.git@v0.2.0'
 pet-party setup
 ```
 
@@ -235,6 +242,30 @@ close a pane.
   pipeline if you want this meter. Antigravity and OpenCode use their usage CLI
   commands, which may contact the provider. A remote collector needs the same
   setup and `pet-party` on its SSH command path.
+- Limit-aware routing works when you enable both model slots and plan limits.
+  `pet-party route` reads the meters and walks each job's slots in order
+  (`code`, then `code-b1`, `code-b2`...). The first slot whose plan has room is
+  "in use now". Each skipped slot, first or backup, is saved as `preferred`
+  with the reason and the reset time in the state file `route.json`.
+  `pet-party slot run code` then starts the slot in use and tells you why.
+  Add `--exact` to start the named slot anyway. `pet-party slot list`,
+  `pet-party route`, and the plan limits view show the preferred model dimmed
+  and struck through, with "limit full, back <time>" and "in use now: <model>".
+  Try it with sample data: `pet-party limits --demo`.
+- Each route plans a one-shot re-run 5 minutes after every known reset time:
+
+  | OS | Re-run method |
+  | --- | --- |
+  | Linux with systemd | Transient user timer `pet-party-route-<time>` (`systemd-run --user --on-calendar`) |
+  | macOS | LaunchAgent `dev.pet-party.service.route.<time>` with one calendar time; the next route removes it |
+  | Windows | Task Scheduler task `Pet Party for Herdr route <time>` that deletes itself after it expires |
+  | cron or manual service (WSL without systemd, others) | The Pet Party service checks the saved re-run times each minute and routes when one passes |
+
+  The service also routes again every 15 minutes. A full window with no
+  reset time in the provider data stays skipped for one hour, then the router
+  checks it again. Set `limit_full_at` in `settings.json` (default `100`) to
+  skip a plan earlier. `pet-party route --no-schedule` routes without timers,
+  and `--schedule-only` plans timers from the saved route.
 - To preview a slot order, enable weekly ranking and run `pet-party ranking`.
   It fetches the public VulcanBench coding board and compares generated
   `code` and `small` choices. Set optional `ranking_aliases` in `slots.json`

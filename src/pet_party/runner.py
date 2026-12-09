@@ -3,7 +3,7 @@
 import os
 import time
 
-from . import agent_watch, machine_watch, ranking
+from . import agent_watch, machine_watch, ranking, routing
 from .agent_log import AgentLog, service_logger
 from .fleet import Fleet
 from .herdr import HerdrError
@@ -134,6 +134,8 @@ def _loop(herdr, settings, once):
                 job("machine watch cleanup", 60, lambda: machine_watch.restore(herdr))
             if "ranking" in features:
                 job("ranking", 3600, rank_step)
+            if {"slots", "limits"}.issubset(features):
+                job("route", 60, lambda: routing.service_step(settings, herdr))
             if once:
                 break
             frame += 1
