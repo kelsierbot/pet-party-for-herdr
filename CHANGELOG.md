@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- One agent in each tab: `pet-party slot run` makes a new tab and starts the agent in that tab's shell pane. The tab closes with the agent's pane. The current tab does not change.
+- Colour-matched tabs: live tab names and new slot tabs start with a colour marker in the body colour of the agent's pet (🟠 Claude Code, 🟢 Codex, 🔵 Antigravity, 🟣 OpenCode). Herdr has no colour setting for one tab, so the marker is a colour emoji. Set `"tab_colours": false` to remove it.
+- The old split layout is an option: `pet-party slot run <slot> --pane <pane-id>`, the tab question in `pet-party setup`, or `"agent_layout": "split"`.
+
 ## 0.2.0 · Pet Party for Herdr
 
 - Limit-aware routing (experimental): when a slot's plan limit is full, Pet Party uses the next backup and records the skipped slot as `preferred` with the reason and reset time. Any slot counts, first or backup, and any limit window.

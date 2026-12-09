@@ -1,7 +1,14 @@
-"""Set live tab labels from local agent state. Keep manual labels pinned."""
+"""Set live tab labels from local agent state. Keep manual labels pinned.
 
+A tab label starts with one colour marker for each agent colour in the tab.
+The marker has the body colour of the agent's pet (pets.RAMP_MARK). Herdr has
+no colour setting for one tab, so the marker is a colour emoji.
+"""
+
+from .fleet import agent_species
 from .herdr import display_text
-from .paths import read_json, state_dir, write_json
+from .paths import config_dir, read_json, state_dir, write_json
+from .pets import RAMP_MARK, tab_mark
 
 KEEP = {"pets", "agent log"}
 EMPTY = "shell"
@@ -15,7 +22,10 @@ SPIN = {
 }
 SPIN_OTHER = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
 MARK = {"done": "✓", "idle": "◦", "unknown": "◦", "blocked": "!"}
-ICONS = set("".join(SPIN.values()) + SPIN_OTHER + "".join(MARK.values()) + "✓◦!")
+ICONS = set("".join(SPIN.values()) + SPIN_OTHER + "".join(MARK.values()) + "✓◦!"
+            + "".join(RAMP_MARK.values()))
+SLOTS_EVERY = 20        # steps between two reads of slots.json (10 s)
+
 
 def strip_icons(label):
     """The text part of a label: icons and "+N" removed, spaces collapsed."""
@@ -39,7 +49,24 @@ def agent_name(a):
     return display_text(a.get("name") or a.get("agent") or "agent", 42)
 
 
-def render(base, agents, frame, main):
+def colours(agents, slots):
+    """One marker for each pet colour in the tab, in pane order."""
+    marks = []
+    for a in agents:
+        mark = tab_mark(agent_species(a, slots))
+        if mark and mark not in marks:
+            marks.append(mark)
+    return "".join(marks)
+
+
+def render(base, agents, frame, main, slots=None):
+    """`slots` = the saved model slots. None draws the label with no colour marker."""
+    text = plain(base, agents, frame, main)
+    marks = colours(agents, slots) if slots is not None else ""
+    return marks + " " + text if marks else text
+
+
+def plain(base, agents, frame, main):
     icons = [icon(a, frame) for a in agents]
     if main:
         return (base + " " + "".join(icons)).strip() if icons else base
@@ -57,9 +84,11 @@ def render(base, agents, frame, main):
 
 
 class Namer:
-    def __init__(self, herdr, dry=False, path=None):
+    def __init__(self, herdr, dry=False, path=None, colour=True):
         self.h = herdr
         self.dry = dry
+        self.colour = colour
+        self.slots = {}
         self.path = path or state_dir() / "tab-names.json"
         self.state = read_json(self.path, {})
         self.dirty = False
@@ -70,6 +99,9 @@ class Namer:
             self.dirty = False
 
     def step(self, frame, protected=()):
+        if self.colour and frame % SLOTS_EVERY == 0:
+            slots = read_json(config_dir() / "slots.json", {})
+            self.slots = slots.get("slots", {}) if isinstance(slots, dict) else {}
         tabs = self.h.json("tab", "list")["tabs"]
         agents = self.h.agents()
         by_tab = {}
@@ -105,7 +137,9 @@ class Namer:
                 self.dirty = True
             if main and not st["pin"]:
                 st["pin"] = str(t.get("number") or 1)
-            want = render(st["pin"], ags, frame, main)
+            want = render(st["pin"], ags, frame, main, self.slots if self.colour else None)
+            if not ags and not main and st["pin"] is not None and label == st.get("original"):
+                want = label                 # a new tab keeps its marker until its agent shows
             if want in KEEP:
                 want += " ·"
             if want != label:

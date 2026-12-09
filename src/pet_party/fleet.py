@@ -97,3 +97,10 @@ def model_species(s):
         return "codex"
     return None
 
+
+def agent_species(agent, slots):
+    """The pet of one agent row: the model of its slot, then its agent kind.
+    The pets pane and the tab markers use this one rule."""
+    kind, name = agent.get("agent"), agent.get("name") or ""
+    model = slots.get(name, {}).get("model") or slots.get(name.split("@", 1)[0], {}).get("model")
+    return variant(model_species(model) or KIND_SP.get(kind, "opus"), kind)

@@ -20,11 +20,12 @@ project by its contributors.
 
 When agents share a terminal workspace, their states can be hard to see.
 Pet Party gives each agent a pixel pet and keeps a short activity log. Live tab
-names show which agents are working, idle, done, or waiting for input.
+names show which agents are working, idle, done, or waiting for input. Each tab
+label starts with a marker in the colour of its agent's pet.
 
 The setup wizard lets you choose features and save model slots for recurring
-tasks. Use a slot to open an agent in the pane on the right. Add a prompt to pass
-the saved task rules to the agent. Reserve a scarce model for selected tasks and
+tasks. Use a slot to open an agent in its own tab: one agent in each tab. Add a
+prompt to pass the saved task rules to the agent. Reserve a scarce model for selected tasks and
 add backups from the plans you already use.
 
 ## Views and automation
@@ -33,9 +34,9 @@ add backups from the plans you already use.
 | --- | --- |
 | Pets | Animates local agents and agents on saved machines that you select. |
 | Agent log | Keeps recent start, state, and stop observations. |
-| Live tab names | Updates labels with agent names and state icons. Keeps manual labels until their agent set changes. |
-| Model slots and rules | Stores a preferred model and backups for each task. |
-| Agent watcher | Closes a tracked pane after the agent reports completion. Leaves input requests open. |
+| Live tab names | Updates labels with a colour marker, agent names, and state icons. Keeps manual labels until their agent set changes. |
+| Model slots and rules | Stores a preferred model and backups for each task. Starts each slot agent in its own tab. |
+| Agent watcher | Closes a tracked agent's pane, and with it the agent's tab, after the agent reports completion. Leaves input requests open. |
 | Machine watch | Checks selected saved SSH machines each minute. Disables after three failed checks and re-enables machines that it disabled. |
 | Plan limits · experimental | Shows usage meters from selected providers when data is available. Off by default. |
 | Limit-aware routing · experimental | Skips a slot whose plan limit is full and uses the next backup. Keeps the preferred model on record, dimmed, with "limit full, back 14:05" and "in use now". Plans a one-shot re-run at each reset time + 5 minutes, so the preferred model comes back the same day. Needs model slots and plan limits. |
@@ -233,6 +234,34 @@ rules to the new agent. Agents tracked by the watcher finish with a line that
 contains only `JOB DONE`. A line that starts with `NEEDS OWNER:` leaves the pane
 open. Agent state must also be idle or done before a completion marker can
 close a pane.
+
+#### One agent in each tab
+
+`pet-party slot run` makes a new tab and starts the agent in that tab's shell
+pane. The tab has no spare shell. Your current tab does not change. When the
+watcher closes the agent's pane, Herdr closes the tab.
+
+Each tab label starts with a colour marker. The marker has the body colour of
+the agent's pet, so a tab, its pet, and its agent log line match:
+
+| Marker | Pet colour | Agent kind |
+| --- | --- | --- |
+| 🟠 | Coral | Claude Code |
+| 🟢 | Green | Codex / ChatGPT |
+| 🔵 | Blue | Antigravity / Gemini |
+| 🟣 | Violet | OpenCode |
+
+Herdr 0.9 has no colour setting for one tab. Its theme colours apply to all
+tabs, and it shows colour escape codes in a label as text. A colour emoji is
+the mark that a label can carry. Your terminal's emoji font sets the exact hue.
+A tab that holds agents of two colours gets both markers.
+
+- To split a pane as before, run `pet-party slot run code --pane <pane-id>`.
+  The agent opens to the right of that pane.
+- To make the split the default, answer no to the tab question in
+  `pet-party setup`, or set `"agent_layout": "split"` in `settings.json`.
+- To remove the markers, set `"tab_colours": false` in `settings.json` and
+  restart the service.
 
 ### Experimental features
 
