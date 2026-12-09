@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Daily tool updates (opt-in): the setup wizard asks if Pet Party keeps your AI command-line tools up to date each day. The job finds Claude Code, Codex, Antigravity CLI, and OpenCode, and runs only the official update command for each install method. Tools that update themselves are left alone.
+- A tool with a working agent in Herdr is skipped. Idle sessions of a tool get TERM before its update, never KILL. Herdr is never updated. The log records old and new versions.
+- New commands: `pet-party tool-updates status`, `run`, `run --dry-run`, and `off`. Schedules: systemd user timer, LaunchAgent, or cron. Not available on Windows.
+
 ## 0.2.0 · Pet Party for Herdr
 
 - Limit-aware routing (experimental): when a slot's plan limit is full, Pet Party uses the next backup and records the skipped slot as `preferred` with the reason and reset time. Any slot counts, first or backup, and any limit window.

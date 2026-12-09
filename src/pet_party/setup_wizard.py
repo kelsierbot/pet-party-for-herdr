@@ -8,7 +8,7 @@ from hashlib import sha256
 from pathlib import Path
 from uuid import uuid4
 
-from . import agent_watch, machine_watch, pane, slots
+from . import agent_watch, machine_watch, pane, slots, tool_updates
 from .herdr import Herdr, HerdrError, display_text
 from .paths import atomic_write, config_dir, exclusive, json_text, read_json, state_dir
 from .services import (
@@ -191,6 +191,7 @@ def survey(herdr, old, dry_run, defaults, service_mode):
         mode = choice[0] if choice else "none"
     if mode not in supported_managers():
         raise ServiceError("The selected service manager does not support this OS.")
+    updates, update_time = tool_update_choice(old, mode, defaults)
     plugin = os.environ.get("HERDR_PLUGIN_ID") == PLUGIN_ID
     displays = plugin and any(key in features for key in ("pets", "agent-log", "limits")) and yes(
         "Keep the selected views open in Herdr tabs", default=True, defaults=defaults)
@@ -203,12 +204,52 @@ def survey(herdr, old, dry_run, defaults, service_mode):
         "scarce_jobs": allowed, "models": models,
         "ranking_apply": apply_ranking, "keep_displays": displays, "workspace": workspace,
         "manager": mode, "service_argv": arguments,
+        "tool_updates": updates, "tool_updates_at": update_time,
+        "tool_updates_argv": [*runtime_args(), "tool-updates", "run", "--config-dir", str(config_dir()),
+                              "--state-dir", str(state_dir())],
         "herdr_env": {**{key: herdr.env[key] for key in ROUTING_ENV if herdr.env.get(key)},
                       "HERDR_BIN_PATH": herdr.binary, "PATH": herdr.env.get("PATH", os.defpath)},
         "allow_untested": herdr.allow_untested,
     }
     entries = slots.templates(models, scarce, allowed) if "slots" in features else {}
     return setting, entries
+
+
+def tool_update_choice(old, mode, defaults):
+    """Ask the opt-in question for daily tool updates. Return (on, time)."""
+    saved = old.get("tool_updates_at", tool_updates.DEFAULT_TIME)
+    if not tool_updates.supported():
+        print("Daily tool updates are not available on Windows.")
+        return False, saved
+    print("Daily tool updates run the official update command of each AI command-line tool once a day.")
+    print("A tool with a working agent is skipped. Idle sessions of a tool close before its update. "
+          "Herdr is never updated.")
+    print(tool_updates.summary(tool_updates.detect_all()))
+    if not yes("Keep your AI command-line tools up to date each day", old.get("tool_updates", False), defaults):
+        return False, saved
+    if mode not in tool_updates.MANAGERS:
+        print("This service manager has no schedule. Start an update with pet-party tool-updates run.")
+        return True, saved
+    while True:
+        answer = ask("Time for the daily update, as HH:MM in 24-hour form.", saved, defaults)
+        try:
+            hour, minute = tool_updates.clock(answer)
+            return True, f"{hour:02d}:{minute:02d}"
+        except ValueError as error:
+            print(error)
+
+
+def tool_updates_off():
+    """Remove the daily schedule and record the part as off. Other settings stay."""
+    with exclusive(state_dir() / "setup.lock") as locked:
+        if not locked:
+            raise RuntimeError("Another setup is running.")
+        settings = read_json(settings_path(), {})
+        if not settings.get("tool_updates"):
+            return False
+        tool_updates.timer_for(settings).remove()
+        atomic_write(settings_path(), json_text({**settings, "tool_updates": False}).encode())
+        return True
 
 
 def merge_slots(previous, entries):
@@ -243,6 +284,7 @@ def restore_file(path, content):
 
 def install(settings, entries, previous):
     new_service, old_service = service_for(settings), service_for(previous)
+    new_timer, old_timer = tool_updates.timer_for(settings), tool_updates.timer_for(previous)
     root = config_dir()
     old_slots = read_json(root / "slots.json", {})
     changes = {}
@@ -268,12 +310,17 @@ def install(settings, entries, previous):
     changes[settings_path()] = json_text(settings).encode()
     backup = {path: file_bytes(path) for path in changes}
     old_removed = False
+    timer_removed = False
     new_started = False
     if new_service.manager != old_service.manager or not previous:
         new_service.ensure_owned(unit_path(new_service.manager), False)
+    if new_timer.changed() and (new_timer.manager != old_timer.manager or old_timer.changed()):
+        raise ServiceError("A tool update schedule file with this name already exists.")
     # The service reads config on startup. Stop it before updating managed files.
     try:
         if previous:
+            old_timer.remove()
+            timer_removed = True
             old_service.remove()
             old_removed = True
         for path, content in changes.items():
@@ -283,10 +330,12 @@ def install(settings, entries, previous):
                 atomic_write(path, content)
         new_started = True
         new_service.install()
+        new_timer.install()
     except (OSError, ServiceError):
         failures = []
         if new_started:
             try:
+                new_timer.remove(partial=True)
                 new_service.remove(partial=True)
             except (OSError, ServiceError):
                 failures.append("new service")
@@ -295,9 +344,11 @@ def install(settings, entries, previous):
                 restore_file(path, content)
             except OSError:
                 failures.append(path.name)
-        if old_removed:
+        if timer_removed:
             try:
-                old_service.install()
+                if old_removed:
+                    old_service.install()
+                old_timer.install()
             except (OSError, ServiceError):
                 failures.append("previous service")
         if failures:
@@ -357,6 +408,11 @@ def setup(herdr, dry_run=False, defaults=False, service_mode=None):
     if not getattr(sys, "frozen", False):
         print(f"  Service runtime: {state_dir() / 'runtime'}")
     print(f"  Background mode: {service_for(settings).describe()}")
+    if settings.get("tool_updates"):
+        print(f"  Daily tool updates: {tool_updates.timer_for(settings).describe()}")
+        print(f"  Tool update log: {state_dir() / tool_updates.LOG_NAME}")
+    elif previous.get("tool_updates"):
+        print(f"  Remove daily tool updates: {tool_updates.timer_for(previous).describe()}")
     if settings.get("keep_displays"):
         print("  Open the selected plugin panes in the current Herdr workspace.")
     if previous.get("manager") and previous["manager"] != settings["manager"]:
@@ -389,11 +445,15 @@ def uninstall(herdr, dry_run=False):
         return
     service = service_for(settings)
     print(f"{'Would remove' if dry_run else 'Remove'} {service.describe()}.")
+    timer = tool_updates.timer_for(settings)
+    if settings.get("tool_updates"):
+        print(f"{'Would remove' if dry_run else 'Remove'} daily tool updates: {timer.describe()}.")
     if dry_run:
         return
     with exclusive(state_dir() / "setup.lock") as locked:
         if not locked:
             raise RuntimeError("Another setup is running.")
+        timer.remove()
         service.remove()
         with exclusive(state_dir() / "runner.lock") as stopped:
             if not stopped:

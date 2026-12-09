@@ -37,6 +37,7 @@ add backups from the plans you already use.
 | Model slots and rules | Stores a preferred model and backups for each task. |
 | Agent watcher | Closes a tracked pane after the agent reports completion. Leaves input requests open. |
 | Machine watch | Checks selected saved SSH machines each minute. Disables after three failed checks and re-enables machines that it disabled. |
+| Daily tool updates · opt-in | Runs the official update command of each AI command-line tool once a day. Skips a tool with a working agent. Never updates Herdr. Off until you say yes in setup. Linux, macOS, and WSL. |
 | Plan limits · experimental | Shows usage meters from selected providers when data is available. Off by default. |
 | Limit-aware routing · experimental | Skips a slot whose plan limit is full and uses the next backup. Keeps the preferred model on record, dimmed, with "limit full, back 14:05" and "in use now". Plans a one-shot re-run at each reset time + 5 minutes, so the preferred model comes back the same day. Needs model slots and plan limits. |
 | Weekly ranking · experimental | Compares selected coding models with a public benchmark. Suggests a slot order by default. Off until enabled. |
@@ -186,8 +187,9 @@ A local checkout also supports `python -m pip install .`. You can use
 1. Start Herdr TUI and sign in to the agent CLIs you want to use.
 2. Run `pet-party setup --dry-run` or preview the plan from a terminal.
 3. Select your plans, model IDs, scarce model, saved machines, and features.
-4. Review the configuration paths and service manager. Confirm to apply them.
-5. Approve the optional one-agent smoke test if you want to spend plan quota.
+4. Answer the daily tool updates question. The default is no.
+5. Review the configuration paths and service manager. Confirm to apply them.
+6. Approve the optional one-agent smoke test if you want to spend plan quota.
 
 The wizard merges generated entries into `slots.json` and keeps your custom
 entries. It backs up changed configuration files in its own `backup` directory.
@@ -233,6 +235,59 @@ rules to the new agent. Agents tracked by the watcher finish with a line that
 contains only `JOB DONE`. A line that starts with `NEEDS OWNER:` leaves the pane
 open. Agent state must also be idle or done before a completion marker can
 close a pane.
+
+### Daily tool updates
+
+This part is opt-in. The wizard asks one question: "Keep your AI command-line
+tools up to date each day". The default is no. If you say yes, it asks for a
+time (default `04:30`, local time).
+
+The job looks for Claude Code, Codex, Antigravity CLI, and OpenCode on your
+PATH. For each tool it finds the install method and runs only the official
+update command.
+
+| Install method | Update command | Notes |
+| --- | --- | --- |
+| Global npm package | `npm install --global <package>@latest` | Uses the npm of the same prefix. Skips a prefix that needs administrator rights. |
+| Homebrew formula or cask | `brew upgrade --formula <name>` or `brew upgrade --cask <name>` | Previews the upgrade first. Skips when Homebrew plans to change other packages or build from source. |
+| Claude Code native installer | None. It updates itself. | If you turned its updater off, the job runs `claude update`. |
+| Antigravity CLI | None. It updates itself. | |
+| OpenCode install script | `opencode upgrade` | Left alone when `autoupdate` is `true` in your OpenCode config. |
+| Any other method | None | The log tells you to update that tool by hand. |
+
+Safety rules:
+
+- The job never updates Herdr and never stops a Herdr process.
+- An update that replaces program files needs the tool's sessions closed. The
+  job asks Herdr for the tool's local agents. If one of them is not idle or
+  done, the tool is skipped until the next day.
+- If no agent of the tool works, the job sends TERM to that tool's idle
+  processes and waits 10 seconds. It never sends KILL. If a process stays, the
+  tool is skipped. Closed sessions are not started again.
+- If Herdr does not answer, the tool is skipped while one of its processes
+  runs.
+- A tool that is already up to date keeps its sessions.
+- Each run adds lines such as `Codex: 1.4.0 -> 1.5.0 (npm, exit 0)` to
+  `tool-updates.log` in the state directory.
+
+```sh
+pet-party tool-updates status          # schedule, tools found, update commands
+pet-party tool-updates run --dry-run   # print the plan; change nothing
+pet-party tool-updates run             # update now
+pet-party tool-updates off             # remove the daily schedule
+```
+
+| Service manager | Daily schedule |
+| --- | --- |
+| systemd | User timer `pet-party-tool-updates.timer` with `Persistent=true`, so a missed run starts later |
+| LaunchAgent | `dev.pet-party.service.tool-updates` with one calendar time; a sleeping Mac runs it on wake |
+| cron | A second marked cron block with one daily line |
+| none | No schedule. Run `pet-party tool-updates run` yourself |
+| Task Scheduler (Windows) | Not available. Windows has no TERM signal to close idle sessions safely. Use WSL for this part. |
+
+To turn the part on or change its time, run `pet-party setup` again.
+`pet-party uninstall` also removes the schedule. A dry run makes no network
+request. A real run contacts the npm registry or Homebrew.
 
 ### Experimental features
 
