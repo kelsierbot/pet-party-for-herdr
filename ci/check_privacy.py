@@ -40,7 +40,7 @@ APPROVED_USES = {
     ),
 }
 APPROVED_GIT_IDENTITY = re.compile(
-    rb"(?:author|committer) (" + AUTHOR + rb") <(" + AUTHOR.lower()
+    rb"(?:author|committer|tagger) (" + AUTHOR + rb") <(" + AUTHOR.lower()
     + rb")@users\.noreply\.github\.com> \d+ [+-]\d{4}"
 )
 
